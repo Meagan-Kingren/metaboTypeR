@@ -1,6 +1,6 @@
 #' Interpret Model Comparison
 #'
-#' @param comparison metabo_comparison object.
+#' @param comparison metabo_explanation object.
 #'
 #' @return Character output.
 #'
@@ -10,36 +10,93 @@ interpret_comparison <- function(
     comparison
 ) {
 
-  best_model <-
+  effects <-
 
-    comparison$model_table[
-      which.min(
-        comparison$model_table$AIC
+    comparison$effect_sizes
+
+  att <-
+
+    comparison$treatment_attenuation
+
+  top_cov <-
+
+    gsub(
+      "plus_",
+      "",
+      effects$Model[1]
+    )
+
+  second_cov <-
+
+    gsub(
+      "plus_",
+      "",
+      effects$Model[2]
+    )
+
+  activity_row <-
+
+    effects[
+      grepl(
+        "Ped",
+        effects$Model
       ),
-      "Model"
     ]
 
-  treatment_survives <-
+  full_row <-
 
-    all(
-      comparison$treatment_summary$
-        significant
-    )
+    att[
+      att$Model == "full",
+    ]
 
   msg <- paste(
 
-    "Best-supported model:",
+    top_cov,
 
-    best_model,
+    "produced the largest improvement in explanatory power (",
 
-    "\nTreatment remains significant:",
+    round(
+      effects$Relative_Importance[1] * 100,
+      1
+    ),
 
-    treatment_survives
+    "%), followed by",
+
+    second_cov,
+
+    "(",
+
+    round(
+      effects$Relative_Importance[2] * 100,
+      1
+    ),
+
+    "%).\n\n",
+
+    "Activity contributed little additional explanatory value (",
+
+    round(
+      activity_row$Relative_Importance * 100,
+      2
+    ),
+
+    "%).\n\n",
+
+    "The treatment effect changed by",
+
+    round(
+      full_row$Percent_Change,
+      1
+    ),
+
+    "% after adjustment in the full model,",
+
+    "suggesting that these candidate variables",
+
+    "do not fully explain the observed phenotype."
 
   )
 
-  cat(msg)
-
-  invisible(msg)
+  msg
 
 }

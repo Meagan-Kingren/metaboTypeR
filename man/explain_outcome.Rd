@@ -30,12 +30,14 @@ explain_outcome(
 
 \item{day_var}{Time variable.}
 
-\item{standardize}{Logical. Should candidate covariates be standardized?}
+\item{standardize}{Logical. Should candidate
+covariates be standardized?}
 }
 \value{
 metabo_explanation object.
 }
 \description{
 Compare biological explanations for an outcome
-and determine whether treatment effects persist.
+and determine which variables best explain
+a metabolic phenotype.
 }

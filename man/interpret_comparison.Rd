@@ -7,7 +7,7 @@
 interpret_comparison(comparison)
 }
 \arguments{
-\item{comparison}{metabo_comparison object.}
+\item{comparison}{metabo_explanation object.}
 }
 \value{
 Character output.

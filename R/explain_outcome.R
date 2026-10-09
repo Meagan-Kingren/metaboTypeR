@@ -1,7 +1,8 @@
 #' Explain a Metabolic Phenotype
 #'
 #' Compare biological explanations for an outcome
-#' and determine whether treatment effects persist.
+#' and determine which variables best explain
+#' a metabolic phenotype.
 #'
 #' @param data Data frame.
 #' @param outcome Outcome variable.
@@ -10,7 +11,8 @@
 #' @param candidate_covariates Candidate explanatory variables.
 #' @param subject_var Subject identifier.
 #' @param day_var Time variable.
-#' @param standardize Logical. Should candidate covariates be standardized?
+#' @param standardize Logical. Should candidate
+#'   covariates be standardized?
 #'
 #' @return metabo_explanation object.
 #'
@@ -62,6 +64,34 @@ explain_outcome <- function(
   comparison$covariate_ranking <-
 
     rank_covariates(
+      comparison
+    )
+
+  treatment_coef <-
+
+    grep(
+      paste0("^", treatment),
+      names(
+        lme4::fixef(
+          comparison$models$baseline
+        )
+      ),
+      value = TRUE
+    )[1]
+
+  comparison$treatment_attenuation <-
+
+    treatment_attenuation(
+
+      comparison$models,
+
+      treatment = treatment_coef
+
+    )
+
+  comparison$effect_sizes <-
+
+    covariate_effect_sizes(
       comparison
     )
 
