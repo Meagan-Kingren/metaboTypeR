@@ -1,12 +1,12 @@
-#' Evaluate Treatment Persistence
+#' Evaluate Treatment Attenuation
 #'
-#' Determines whether treatment remains
-#' significant after adding covariates.
+#' Compare treatment coefficients
+#' across candidate models.
 #'
-#' @param models metabo_model_set object.
-#' @param treatment Variable of interest.
+#' @param models Model list.
+#' @param treatment Treatment variable.
 #'
-#' @return summary table.
+#' @return Data frame.
 #'
 #' @export
 
@@ -15,50 +15,56 @@ treatment_persistence <- function(
     treatment
 ) {
 
-  results <- list()
+  extract_beta <- function(mod) {
 
-  for(i in seq_along(models)) {
-
-    mod <- models[[i]]
-
-    an <- stats::anova(mod)
+    cf <- stats::coef(
+      summary(mod)
+    )
 
     if(
       treatment %in%
-      rownames(an)
+      rownames(cf)
     ) {
 
-      results[[i]] <-
-
-        data.frame(
-
-          Model =
-            names(models)[i],
-
-          p_value =
-            an[
-              treatment,
-              "Pr(>F)"
-            ]
-
-        )
+      return(
+        cf[
+          treatment,
+          "Estimate"
+        ]
+      )
 
     }
+
+    NA_real_
 
   }
 
   out <-
 
-    do.call(
-      rbind,
-      results
+    data.frame(
+
+      Model =
+        names(models),
+
+      Treatment_Effect =
+        sapply(
+          models,
+          extract_beta
+        )
+
     )
 
-  out$significant <-
+  baseline <-
 
-    out$p_value < 0.05
+    out$Treatment_Effect[
+      out$Model == "baseline"
+    ]
 
-  rownames(out) <- NULL
+  out$Percent_Remaining <-
+
+    100 *
+    out$Treatment_Effect /
+    baseline
 
   out
 

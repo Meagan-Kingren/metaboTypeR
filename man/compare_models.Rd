@@ -2,7 +2,7 @@
 % Please edit documentation in R/compare_models.R
 \name{compare_models}
 \alias{compare_models}
-\title{Compare Nested Mixed Models}
+\title{Compare Candidate Models}
 \usage{
 compare_models(
   data,
@@ -10,7 +10,8 @@ compare_models(
   baseline,
   candidate_covariates,
   subject_var = "subject.id",
-  day_var = "exp.day"
+  day_var = "exp.day",
+  standardize = FALSE
 )
 }
 \arguments{
@@ -20,16 +21,17 @@ compare_models(
 
 \item{baseline}{Baseline predictors.}
 
-\item{candidate_covariates}{Variables to test.}
+\item{candidate_covariates}{Candidate predictors.}
 
 \item{subject_var}{Subject identifier.}
 
-\item{day_var}{Random slope variable.}
+\item{day_var}{Time variable.}
+
+\item{standardize}{Logical. Should candidate covariates be standardized?}
 }
 \value{
-metabo_model_set object.
+Named list of models.
 }
 \description{
-Compare candidate explanatory variables against
-a baseline mixed effects model.
+Compare Candidate Models
 }

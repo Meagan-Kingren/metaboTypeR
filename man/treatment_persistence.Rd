@@ -2,19 +2,19 @@
 % Please edit documentation in R/treatment_persistence.R
 \name{treatment_persistence}
 \alias{treatment_persistence}
-\title{Evaluate Treatment Persistence}
+\title{Evaluate Treatment Attenuation}
 \usage{
 treatment_persistence(models, treatment)
 }
 \arguments{
-\item{models}{metabo_model_set object.}
+\item{models}{Model list.}
 
-\item{treatment}{Variable of interest.}
+\item{treatment}{Treatment variable.}
 }
 \value{
-summary table.
+Data frame.
 }
 \description{
-Determines whether treatment remains
-significant after adding covariates.
+Compare treatment coefficients
+across candidate models.
 }

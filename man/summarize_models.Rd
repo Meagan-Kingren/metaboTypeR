@@ -2,16 +2,16 @@
 % Please edit documentation in R/summarize_models.R
 \name{summarize_models}
 \alias{summarize_models}
-\title{Summarize Model Comparisons}
+\title{Summarize Models}
 \usage{
 summarize_models(models)
 }
 \arguments{
-\item{models}{metabo_model_set object.}
+\item{models}{Model list.}
 }
 \value{
-comparison table.
+Data frame.
 }
 \description{
-Summarize Model Comparisons
+Summarize Models
 }

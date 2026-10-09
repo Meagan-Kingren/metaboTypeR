@@ -11,7 +11,8 @@ explain_outcome(
   baseline,
   candidate_covariates,
   subject_var = "subject.id",
-  day_var = "exp.day"
+  day_var = "exp.day",
+  standardize = FALSE
 )
 }
 \arguments{
@@ -28,6 +29,8 @@ explain_outcome(
 \item{subject_var}{Subject identifier.}
 
 \item{day_var}{Time variable.}
+
+\item{standardize}{Logical. Should candidate covariates be standardized?}
 }
 \value{
 metabo_explanation object.

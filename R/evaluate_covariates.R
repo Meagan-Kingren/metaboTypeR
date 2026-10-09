@@ -11,6 +11,7 @@
 #' @param treatment Variable of interest.
 #' @param subject_var Subject identifier variable.
 #' @param day_var Time variable for random slopes.
+#' @param standardize Logical. Should candidate covariates be standardized?
 #'
 #' @return metabo_comparison object.
 #'
@@ -30,7 +31,9 @@ evaluate_covariates <- function(
 
   subject_var = "subject.id",
 
-  day_var = "exp.day"
+  day_var = "exp.day",
+
+  standardize = FALSE
 
 ) {
 

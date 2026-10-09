@@ -1,16 +1,14 @@
-#' Compare Nested Mixed Models
-#'
-#' Compare candidate explanatory variables against
-#' a baseline mixed effects model.
+#' Compare Candidate Models
 #'
 #' @param data Data frame.
 #' @param outcome Outcome variable.
 #' @param baseline Baseline predictors.
-#' @param candidate_covariates Variables to test.
+#' @param candidate_covariates Candidate predictors.
 #' @param subject_var Subject identifier.
-#' @param day_var Random slope variable.
+#' @param day_var Time variable.
+#' @param standardize Logical. Should candidate covariates be standardized?
 #'
-#' @return metabo_model_set object.
+#' @return Named list of models.
 #'
 #' @export
 
@@ -26,9 +24,43 @@ compare_models <- function(
 
   subject_var = "subject.id",
 
-  day_var = "exp.day"
+  day_var = "exp.day",
+
+  standardize = FALSE
 
 ) {
+
+  dat <-
+
+    prepare_comparison_data(
+
+      data = data,
+
+      outcome = outcome,
+
+      baseline = baseline,
+
+      candidate_covariates = candidate_covariates,
+
+      subject_var = subject_var,
+
+      day_var = day_var
+
+    )
+
+  if (standardize) {
+
+    dat <-
+
+      standardize_predictors(
+
+        data = dat,
+
+        variables = candidate_covariates
+
+      )
+
+  }
 
   models <- list()
 
@@ -36,7 +68,7 @@ compare_models <- function(
 
     build_model(
 
-      data = data,
+      data = dat,
 
       outcome = outcome,
 
@@ -48,26 +80,26 @@ compare_models <- function(
 
     )
 
-  for(v in candidate_covariates) {
+  for (covariate in candidate_covariates) {
 
-    model_name <-
+    name <-
 
       paste0(
         "plus_",
-        v
+        covariate
       )
 
-    models[[model_name]] <-
+    models[[name]] <-
 
       build_model(
 
-        data = data,
+        data = dat,
 
         outcome = outcome,
 
         predictors = c(
           baseline,
-          v
+          covariate
         ),
 
         subject_var = subject_var,
@@ -82,7 +114,7 @@ compare_models <- function(
 
     build_model(
 
-      data = data,
+      data = dat,
 
       outcome = outcome,
 
@@ -97,7 +129,13 @@ compare_models <- function(
 
     )
 
-  class(models) <- "metabo_model_set"
+  attr(models, "nobs") <-
+
+    nrow(dat)
+
+  class(models) <-
+
+    "metabo_model_set"
 
   models
 

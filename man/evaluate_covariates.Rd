@@ -11,7 +11,8 @@ evaluate_covariates(
   candidate_covariates,
   treatment,
   subject_var = "subject.id",
-  day_var = "exp.day"
+  day_var = "exp.day",
+  standardize = FALSE
 )
 }
 \arguments{
@@ -28,6 +29,8 @@ evaluate_covariates(
 \item{subject_var}{Subject identifier variable.}
 
 \item{day_var}{Time variable for random slopes.}
+
+\item{standardize}{Logical. Should candidate covariates be standardized?}
 }
 \value{
 metabo_comparison object.

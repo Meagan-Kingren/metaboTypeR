@@ -1,12 +1,14 @@
-#' Summarize Model Comparisons
+#' Summarize Models
 #'
-#' @param models metabo_model_set object.
+#' @param models Model list.
 #'
-#' @return comparison table.
+#' @return Data frame.
 #'
 #' @export
 
-summarize_models <- function(models) {
+summarize_models <- function(
+    models
+) {
 
   out <-
 
@@ -14,6 +16,12 @@ summarize_models <- function(models) {
 
       Model =
         names(models),
+
+      N =
+        sapply(
+          models,
+          stats::nobs
+        ),
 
       AIC =
         sapply(

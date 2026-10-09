@@ -10,6 +10,7 @@
 #' @param candidate_covariates Candidate explanatory variables.
 #' @param subject_var Subject identifier.
 #' @param day_var Time variable.
+#' @param standardize Logical. Should candidate covariates be standardized?
 #'
 #' @return metabo_explanation object.
 #'
@@ -29,7 +30,9 @@ explain_outcome <- function(
 
   subject_var = "subject.id",
 
-  day_var = "exp.day"
+  day_var = "exp.day",
+
+  standardize = FALSE
 
 ) {
 
@@ -50,7 +53,9 @@ explain_outcome <- function(
 
       subject_var = subject_var,
 
-      day_var = day_var
+      day_var = day_var,
+
+      standardize = standardize
 
     )
 
