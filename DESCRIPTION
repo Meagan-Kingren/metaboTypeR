@@ -24,7 +24,9 @@ Imports:
     readr,
     zoo,
     lme4,
-    ggplot2
+    ggplot2, 
+    performance,
+    reformulas
 Suggests:
     testthat (>= 3.0.0),
     knitr,
