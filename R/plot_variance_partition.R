@@ -7,6 +7,8 @@ utils::globalVariables(
 
 #' Plot Variance Partition
 #'
+#' Visualize Shapley variance decomposition.
+#'
 #' @param vp variance_partition object.
 #'
 #' @return ggplot object.
@@ -17,9 +19,7 @@ plot_variance_partition <- function(
     vp
 ) {
 
-  dat <-
-
-    vp$partition_table
+  dat <- vp$partition_table
 
   dat$Variable <-
 

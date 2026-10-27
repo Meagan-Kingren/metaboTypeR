@@ -1,7 +1,8 @@
 utils::globalVariables(
   c(
     "Model",
-    "Relative_Importance"
+    "Relative_Importance",
+    "Label"
   )
 )
 

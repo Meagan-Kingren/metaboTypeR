@@ -1,0 +1,206 @@
+---
+title: "Mechanistic Inference with metaboTypeR"
+author: "metaboTypeR"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Mechanistic Inference with metaboTypeR}
+  %\VignetteEngine{knitr::rmarkdown}
+  \usepackage[utf8]{inputenc}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+
+library(metaboTypeR)
+```
+
+# Overview
+
+Metabolic phenotypes often arise from multiple interacting physiological processes. Changes in energy expenditure may be associated with body mass, food intake, physical activity, environmental conditions, or combinations of these factors.
+
+metaboTypeR provides a framework for mechanistic inference that combines:
+
+- Mixed-effects modeling
+- Covariate model comparison
+- Treatment attenuation analysis
+- Relative importance analysis
+- Shapley variance decomposition
+
+to quantify the contribution of candidate mechanisms to a phenotype.
+
+# Example Dataset
+
+Load the example dataset included with the package.
+
+```{r}
+data(sham_example)
+
+head(sham_example)
+```
+
+# Define the Biological Question
+
+In this example we examine whether differences in energy expenditure are associated with:
+
+- Housing temperature
+- Body mass
+- Food intake
+- Physical activity
+
+The outcome variable is:
+
+```text
+kcal_hr_M
+```
+
+The treatment variable is:
+
+```text
+housing_temp
+```
+
+# Run Mechanistic Inference
+
+```{r}
+results <-
+
+  explain_outcome(
+
+    data = sham_example,
+
+    outcome = "kcal_hr_M",
+
+    treatment = "housing_temp",
+
+    baseline = c(
+      "sex",
+      "housing_temp",
+      "exp.day"
+    ),
+
+    candidate_covariates = c(
+      "BodyMass_Mnz_QC",
+      "PedMeters_QC",
+      "FoodInA_QC"
+    )
+
+  )
+```
+
+# Model Comparison
+
+The candidate models generated during analysis can be inspected directly.
+
+```{r}
+results$model_table
+```
+
+# Treatment Attenuation
+
+Treatment attenuation quantifies how much the treatment effect changes after adjustment for candidate explanatory variables.
+
+```{r}
+results$treatment_attenuation
+```
+
+```{r fig.width=8, fig.height=5}
+plot_treatment_attenuation(
+  results$treatment_attenuation
+)
+```
+
+Interpretation:
+
+Large reductions in the treatment coefficient suggest that a covariate explains a substantial portion of the treatment-associated phenotype.
+
+# Relative Importance
+
+Relative importance evaluates how much each candidate covariate improves model fit compared with the baseline model.
+
+```{r}
+results$effect_sizes
+```
+
+```{r fig.width=8, fig.height=5}
+plot_effect_sizes(
+  results$effect_sizes
+)
+```
+
+Interpretation:
+
+Variables with larger relative importance scores provide greater improvement in model fit.
+
+# Variance Partitioning
+
+Shapley decomposition quantifies the proportion of explained variance attributable to each candidate mechanism.
+
+```{r}
+results$variance_partition$partition_table
+```
+
+```{r fig.width=8, fig.height=5}
+plot_variance_partition(
+  results$variance_partition
+)
+```
+
+Interpretation:
+
+Unlike single-model comparisons, Shapley decomposition evaluates all possible combinations of predictors and provides an order-independent estimate of variable importance.
+
+# Diagnostics
+
+Model diagnostics can be inspected directly.
+
+```{r}
+results$variance_partition$diagnostics
+```
+
+# Automated Interpretation
+
+metaboTypeR automatically generates a narrative summary.
+
+```{r}
+cat(
+  results$interpretation
+)
+```
+
+# Report Generation
+
+A report object can be created from the analysis output.
+
+```{r}
+rep <- report_results(
+  results
+)
+
+rep
+```
+
+Reports can be exported for sharing and documentation.
+
+```{r eval=FALSE}
+export_report(
+  results,
+  file = "mechanistic_inference_report.html"
+)
+```
+
+# Summary
+
+In this vignette we:
+
+1. Fit mixed-effects models
+2. Ranked candidate explanatory variables
+3. Evaluated treatment attenuation
+4. Quantified relative importance
+5. Performed Shapley variance decomposition
+6. Generated publication-quality visualizations
+7. Produced an interpretable mechanistic summary
+
+Together, these analyses provide a framework for identifying physiological mechanisms that contribute to metabolic phenotypes.
