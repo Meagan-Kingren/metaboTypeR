@@ -4,17 +4,35 @@
 \alias{merge_circadian}
 \title{Merge Circadian and Time-Series Data}
 \usage{
-merge_circadian(ts_data, circadian_data)
+merge_circadian(
+  ts_data,
+  circadian_data,
+  ts_id_col = "subject.id",
+  circadian_id_col = "Animal",
+  ts_day_col = "exp.day_merge",
+  circadian_day_col = "exp.day",
+  cycle_col = "Cycle"
+)
 }
 \arguments{
-\item{ts_data}{Time-series dataframe.}
+\item{ts_data}{Time-series dataset.}
 
-\item{circadian_data}{Circadian summary dataframe.}
+\item{circadian_data}{Circadian summary dataset.}
+
+\item{ts_id_col}{Subject identifier in TS data.}
+
+\item{circadian_id_col}{Subject identifier in circadian data.}
+
+\item{ts_day_col}{Day column in TS data.}
+
+\item{circadian_day_col}{Day column in circadian data.}
+
+\item{cycle_col}{Cycle variable.}
 }
 \value{
-Merged dataframe.
+Data frame.
 }
 \description{
-Merge Promethion time-series data with circadian
-summary outputs.
+Merge time-series Promethion data with
+circadian summaries.
 }

@@ -13,5 +13,5 @@ plot_variance_partition(vp)
 ggplot object.
 }
 \description{
-Plot Variance Partition
+Visualize Shapley variance decomposition.
 }
