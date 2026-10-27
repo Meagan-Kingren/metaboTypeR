@@ -70,13 +70,22 @@ explain_outcome <- function(
   treatment_coef <-
 
     grep(
-      paste0("^", treatment),
+
+      paste0(
+        "^",
+        treatment
+      ),
+
       names(
+
         lme4::fixef(
           comparison$models$baseline
         )
+
       ),
+
       value = TRUE
+
     )[1]
 
   comparison$treatment_attenuation <-
@@ -85,7 +94,8 @@ explain_outcome <- function(
 
       comparison$models,
 
-      treatment = treatment_coef
+      treatment =
+        treatment_coef
 
     )
 
@@ -93,6 +103,14 @@ explain_outcome <- function(
 
     covariate_effect_sizes(
       comparison
+    )
+
+  comparison$variance_partition <-
+
+    variance_partition(
+
+      comparison$models$full
+
     )
 
   comparison$interpretation <-

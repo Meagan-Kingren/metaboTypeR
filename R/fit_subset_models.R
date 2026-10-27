@@ -1,7 +1,8 @@
 #' Fit Subset Models
 #'
-#' @param model Full model.
+#' @param model Full mixed model.
 #' @param adjust_vars Variables retained in all models.
+#' @param standardize Logical.
 #'
 #' @return Named list.
 #'
@@ -14,7 +15,9 @@ fit_subset_models <- function(
   adjust_vars = c(
     "sex",
     "exp.day"
-  )
+  ),
+
+  standardize = FALSE
 
 ) {
 
@@ -36,6 +39,34 @@ fit_subset_models <- function(
     stats::model.frame(
       model
     )
+
+  if (standardize) {
+
+    dat[partition_vars] <-
+
+      lapply(
+
+        dat[partition_vars],
+
+        function(x) {
+
+          if(is.numeric(x)) {
+
+            as.numeric(
+              scale(x)
+            )
+
+          } else {
+
+            x
+
+          }
+
+        }
+
+      )
+
+  }
 
   fits <-
 
@@ -61,7 +92,22 @@ fit_subset_models <- function(
 
           frm,
 
-          data = dat
+          data = dat,
+
+          control =
+
+            lme4::lmerControl(
+
+              optimizer =
+                "bobyqa",
+
+              optCtrl =
+                list(
+                  maxfun =
+                    100000
+                )
+
+            )
 
         )
 

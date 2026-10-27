@@ -10,8 +10,9 @@ interpret_comparison(comparison)
 \item{comparison}{metabo_explanation object.}
 }
 \value{
-Character output.
+Character string.
 }
 \description{
-Interpret Model Comparison
+Generate a narrative interpretation
+of mechanistic inference results.
 }

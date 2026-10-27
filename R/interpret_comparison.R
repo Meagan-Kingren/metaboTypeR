@@ -1,8 +1,11 @@
 #' Interpret Model Comparison
 #'
+#' Generate a narrative interpretation
+#' of mechanistic inference results.
+#'
 #' @param comparison metabo_explanation object.
 #'
-#' @return Character output.
+#' @return Character string.
 #'
 #' @export
 
@@ -10,93 +13,133 @@ interpret_comparison <- function(
     comparison
 ) {
 
-  effects <-
+  vp <-
 
-    comparison$effect_sizes
+    comparison$
+    variance_partition$
+    partition_table
 
   att <-
 
-    comparison$treatment_attenuation
+    comparison$
+    treatment_attenuation
 
-  top_cov <-
+  top_var <-
 
-    gsub(
-      "plus_",
-      "",
-      effects$Model[1]
+    vp$Variable[1]
+
+  top_pct <-
+
+    round(
+      vp$Percent[1],
+      1
     )
 
-  second_cov <-
+  second_var <-
 
-    gsub(
-      "plus_",
-      "",
-      effects$Model[2]
+    vp$Variable[2]
+
+  second_pct <-
+
+    round(
+      vp$Percent[2],
+      1
     )
 
-  activity_row <-
+  activity_idx <-
 
-    effects[
-      grepl(
-        "Ped",
-        effects$Model
+    grep(
+      "Ped",
+      vp$Variable
+    )
+
+  activity_pct <-
+
+    if(length(activity_idx) > 0) {
+
+      round(
+        vp$Percent[
+          activity_idx[1]
+        ],
+        1
+      )
+
+    } else {
+
+      NA_real_
+
+    }
+
+  full_change <-
+
+    round(
+
+      abs(
+
+        att$Percent_Change[
+          att$Model == "full"
+        ]
+
       ),
-    ]
 
-  full_row <-
-
-    att[
-      att$Model == "full",
-    ]
-
-  msg <- paste(
-
-    top_cov,
-
-    "produced the largest improvement in explanatory power (",
-
-    round(
-      effects$Relative_Importance[1] * 100,
       1
-    ),
 
-    "%), followed by",
+    )
 
-    second_cov,
+  message <- paste0(
 
-    "(",
+    top_var,
 
-    round(
-      effects$Relative_Importance[2] * 100,
-      1
-    ),
+    " accounted for the largest share of explained variance (",
 
-    "%).\n\n",
+    top_pct,
 
-    "Activity contributed little additional explanatory value (",
+    "%), followed by ",
 
-    round(
-      activity_row$Relative_Importance * 100,
-      2
-    ),
+    second_var,
 
-    "%).\n\n",
+    " (",
 
-    "The treatment effect changed by",
+    second_pct,
 
-    round(
-      full_row$Percent_Change,
-      1
-    ),
-
-    "% after adjustment in the full model,",
-
-    "suggesting that these candidate variables",
-
-    "do not fully explain the observed phenotype."
+    "%). "
 
   )
 
-  msg
+  if(!is.na(activity_pct)) {
+
+    message <-
+
+      paste0(
+
+        message,
+
+        "Locomotor activity contributed ",
+
+        activity_pct,
+
+        "% of explained variance. "
+
+      )
+
+  }
+
+  message <-
+
+    paste0(
+
+      message,
+
+      "Adjustment for the candidate covariates altered the treatment effect by approximately ",
+
+      full_change,
+
+      "% in the full model. ",
+
+      "Together, these findings suggest that body mass and food intake contribute substantially to phenotype variation, but do not fully explain the observed treatment effect."
+
+    )
+
+  message
 
 }

@@ -4,12 +4,18 @@
 \alias{fit_subset_models}
 \title{Fit Subset Models}
 \usage{
-fit_subset_models(model, adjust_vars = c("sex", "exp.day"))
+fit_subset_models(
+  model,
+  adjust_vars = c("sex", "exp.day"),
+  standardize = FALSE
+)
 }
 \arguments{
-\item{model}{Full model.}
+\item{model}{Full mixed model.}
 
 \item{adjust_vars}{Variables retained in all models.}
+
+\item{standardize}{Logical.}
 }
 \value{
 Named list.

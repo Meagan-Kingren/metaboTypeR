@@ -10,7 +10,7 @@ plot_variance_partition(vp)
 \item{vp}{variance_partition object.}
 }
 \value{
-ggplot.
+ggplot object.
 }
 \description{
 Plot Variance Partition

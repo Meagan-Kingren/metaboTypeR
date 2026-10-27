@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<title>metaboTypeR Report</title>
+
+<style>
+
+body {
+  font-family: Arial, sans-serif;
+  margin: 40px;
+  max-width: 1100px;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+table, th, td {
+  border: 1px solid #CCCCCC;
+}
+
+th, td {
+  padding: 8px;
+}
+
+img {
+  margin-top: 10px;
+  margin-bottom: 20px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>metaboTypeR Mechanistic Inference Report</h1>
+
+<h2>Interpretation</h2>
+
+<p>housing_temp accounted for the largest share of explained variance (37.7%). BodyMass_Mnz_QC accounted for 31.6% of explained variance. Locomotor activity contributed 0.9% of explained variance. The treatment effect changed by approximately 12.8% after adjustment in the full model, suggesting that the candidate covariates do not fully explain the observed phenotype.</p>
+
+<h2>Results Narrative</h2>
+
+<p>housing_temp accounted for the largest proportion of explained variance (37.7%), followed by BodyMass_Mnz_QC (31.6%) and FoodInA_QC (29.8%). Adjustment for the complete covariate set altered the treatment effect by approximately 12.8%, indicating that the evaluated covariates contribute substantially to phenotype variation but do not fully explain the observed treatment effect.</p>
+
+<h2>Variance Partition Figure</h2>thermoneutral_report_variance_partition.png
+
+<h2>Variance Partition Table</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> Variable </th>
+   <th style="text-align:right;"> Shapley_R2 </th>
+   <th style="text-align:right;"> Percent </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> housing_temp </td>
+   <td style="text-align:right;"> 0.1595289 </td>
+   <td style="text-align:right;"> 37.749863 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC </td>
+   <td style="text-align:right;"> 0.1336125 </td>
+   <td style="text-align:right;"> 31.617192 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> FoodInA_QC </td>
+   <td style="text-align:right;"> 0.1257756 </td>
+   <td style="text-align:right;"> 29.762697 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> PedMeters_QC </td>
+   <td style="text-align:right;"> 0.0036776 </td>
+   <td style="text-align:right;"> 0.870248 </td>
+  </tr>
+</tbody>
+</table>
+
+<h2>Model Diagnostics</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> Model </th>
+   <th style="text-align:left;"> Converged </th>
+   <th style="text-align:left;"> Singular </th>
+   <th style="text-align:right;"> Max_Gradient </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> housing_temp </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0062071 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0020804 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0082903 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> FoodInA_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0001013 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC+housing_temp </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0028691 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> housing_temp+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0104810 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> FoodInA_QC+housing_temp </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0001588 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0021305 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC+FoodInA_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0002635 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> FoodInA_QC+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0000365 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC+housing_temp+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0025301 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC+FoodInA_QC+housing_temp </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0002253 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> FoodInA_QC+housing_temp+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0002897 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC+FoodInA_QC+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0001965 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_Mnz_QC+FoodInA_QC+housing_temp+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> 0.0001334 </td>
+  </tr>
+</tbody>
+</table>
+
+<h2>Treatment Attenuation</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;">   </th>
+   <th style="text-align:left;"> Model </th>
+   <th style="text-align:right;"> Treatment_Effect </th>
+   <th style="text-align:right;"> Percent_Change </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> baseline </td>
+   <td style="text-align:left;"> baseline </td>
+   <td style="text-align:right;"> -0.1147257 </td>
+   <td style="text-align:right;"> 0.000000 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_BodyMass_Mnz_QC </td>
+   <td style="text-align:left;"> plus_BodyMass_Mnz_QC </td>
+   <td style="text-align:right;"> -0.1274030 </td>
+   <td style="text-align:right;"> -11.050107 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_PedMeters_QC </td>
+   <td style="text-align:left;"> plus_PedMeters_QC </td>
+   <td style="text-align:right;"> -0.1169679 </td>
+   <td style="text-align:right;"> -1.954391 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_FoodInA_QC </td>
+   <td style="text-align:left;"> plus_FoodInA_QC </td>
+   <td style="text-align:right;"> -0.1288996 </td>
+   <td style="text-align:right;"> -12.354654 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> full </td>
+   <td style="text-align:left;"> full </td>
+   <td style="text-align:right;"> -0.1293725 </td>
+   <td style="text-align:right;"> -12.766835 </td>
+  </tr>
+</tbody>
+</table>
+
+<h2>Effect Sizes</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;">   </th>
+   <th style="text-align:left;"> Model </th>
+   <th style="text-align:right;"> N </th>
+   <th style="text-align:right;"> AIC </th>
+   <th style="text-align:right;"> BIC </th>
+   <th style="text-align:right;"> logLik </th>
+   <th style="text-align:right;"> delta_AIC </th>
+   <th style="text-align:right;"> AIC_improvement </th>
+   <th style="text-align:right;"> Relative_Importance </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> 2 </td>
+   <td style="text-align:left;"> plus_FoodInA_QC </td>
+   <td style="text-align:right;"> 9270 </td>
+   <td style="text-align:right;"> -21363.30 </td>
+   <td style="text-align:right;"> -21299.08 </td>
+   <td style="text-align:right;"> 10690.65 </td>
+   <td style="text-align:right;"> 240.9662 </td>
+   <td style="text-align:right;"> 535.850740 </td>
+   <td style="text-align:right;"> 0.5580258 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> 3 </td>
+   <td style="text-align:left;"> plus_BodyMass_Mnz_QC </td>
+   <td style="text-align:right;"> 9270 </td>
+   <td style="text-align:right;"> -21250.27 </td>
+   <td style="text-align:right;"> -21186.06 </td>
+   <td style="text-align:right;"> 10634.13 </td>
+   <td style="text-align:right;"> 353.9929 </td>
+   <td style="text-align:right;"> 422.824054 </td>
+   <td style="text-align:right;"> 0.4403217 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> 4 </td>
+   <td style="text-align:left;"> plus_PedMeters_QC </td>
+   <td style="text-align:right;"> 9270 </td>
+   <td style="text-align:right;"> -20829.03 </td>
+   <td style="text-align:right;"> -20764.82 </td>
+   <td style="text-align:right;"> 10423.52 </td>
+   <td style="text-align:right;"> 775.2301 </td>
+   <td style="text-align:right;"> 1.586837 </td>
+   <td style="text-align:right;"> 0.0016525 </td>
+  </tr>
+</tbody>
+</table>
+
+<h2>Model Comparison</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> Model </th>
+   <th style="text-align:right;"> N </th>
+   <th style="text-align:right;"> AIC </th>
+   <th style="text-align:right;"> BIC </th>
+   <th style="text-align:right;"> logLik </th>
+   <th style="text-align:right;"> delta_AIC </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> full </td>
+   <td style="text-align:right;"> 9270 </td>
+   <td style="text-align:right;"> -21604.26 </td>
+   <td style="text-align:right;"> -21525.78 </td>
+   <td style="text-align:right;"> 10813.13 </td>
+   <td style="text-align:right;"> 0.0000 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_FoodInA_QC </td>
+   <td style="text-align:right;"> 9270 </td>
+   <td style="text-align:right;"> -21363.30 </td>
+   <td style="text-align:right;"> -21299.08 </td>
+   <td style="text-align:right;"> 10690.65 </td>
+   <td style="text-align:right;"> 240.9662 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_BodyMass_Mnz_QC </td>
+   <td style="text-align:right;"> 9270 </td>
+   <td style="text-align:right;"> -21250.27 </td>
+   <td style="text-align:right;"> -21186.06 </td>
+   <td style="text-align:right;"> 10634.13 </td>
+   <td style="text-align:right;"> 353.9929 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_PedMeters_QC </td>
+   <td style="text-align:right;"> 9270 </td>
+   <td style="text-align:right;"> -20829.03 </td>
+   <td style="text-align:right;"> -20764.82 </td>
+   <td style="text-align:right;"> 10423.52 </td>
+   <td style="text-align:right;"> 775.2301 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> baseline </td>
+   <td style="text-align:right;"> 9270 </td>
+   <td style="text-align:right;"> -20827.44 </td>
+   <td style="text-align:right;"> -20770.37 </td>
+   <td style="text-align:right;"> 10421.72 </td>
+   <td style="text-align:right;"> 776.8169 </td>
+  </tr>
+</tbody>
+</table>
+
+</body>
+
+</html>

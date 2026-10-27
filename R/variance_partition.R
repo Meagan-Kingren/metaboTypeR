@@ -1,12 +1,13 @@
 #' Variance Partitioning
 #'
-#' Partition explained variance among
-#' candidate physiological mechanisms
-#' using Shapley decomposition.
+#' Partition explained variance among candidate
+#' physiological mechanisms using Shapley
+#' decomposition of marginal mixed-model R².
 #'
 #' @param model Full mixed model.
-#' @param adjust_vars Variables retained
-#'   in every model.
+#' @param adjust_vars Variables retained in all
+#'   models during decomposition.
+#' @param standardize Logical.
 #'
 #' @return variance_partition object.
 #'
@@ -19,7 +20,9 @@ variance_partition <- function(
   adjust_vars = c(
     "sex",
     "exp.day"
-  )
+  ),
+
+  standardize = FALSE
 
 ) {
 
@@ -27,9 +30,10 @@ variance_partition <- function(
 
     shapley_r2(
 
-      model,
+      model = model,
 
-      adjust_vars = adjust_vars
+      adjust_vars =
+        adjust_vars
 
     )
 
@@ -55,6 +59,30 @@ variance_partition <- function(
       ),
     ]
 
+  rownames(tab) <-
+
+    NULL
+
+  fits <-
+
+    fit_subset_models(
+
+      model = model,
+
+      adjust_vars =
+        adjust_vars,
+
+      standardize =
+        standardize
+
+    )
+
+  diagnostics <-
+
+    check_model_stability(
+      fits
+    )
+
   interpretation <-
 
     paste0(
@@ -68,33 +96,72 @@ variance_partition <- function(
         1
       ),
 
-      "%), followed by ",
-
-      tab$Variable[2],
-
-      " (",
-
-      round(
-        tab$Percent[2],
-        1
-      ),
-
-      "%)."
+      "%). "
 
     )
 
+  if(nrow(tab) >= 2) {
+
+    interpretation <-
+
+      paste0(
+
+        interpretation,
+
+        tab$Variable[2],
+
+        " contributed ",
+
+        round(
+          tab$Percent[2],
+          1
+        ),
+
+        "% of explained variance. "
+
+      )
+
+  }
+
+  if(nrow(tab) >= 3) {
+
+    interpretation <-
+
+      paste0(
+
+        interpretation,
+
+        tab$Variable[3],
+
+        " contributed ",
+
+        round(
+          tab$Percent[3],
+          1
+        ),
+
+        "%."
+
+      )
+
+  }
+
   out <- list(
 
-    partition_table = tab,
+    partition_table =
+      tab,
+
+    diagnostics =
+      diagnostics,
 
     total_partitioned_r2 =
       total_r2,
 
-    adjust_vars =
-      adjust_vars,
-
     method =
       "Shapley decomposition",
+
+    adjust_vars =
+      adjust_vars,
 
     interpretation =
       interpretation

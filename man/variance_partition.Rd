@@ -4,19 +4,25 @@
 \alias{variance_partition}
 \title{Variance Partitioning}
 \usage{
-variance_partition(model, adjust_vars = c("sex", "exp.day"))
+variance_partition(
+  model,
+  adjust_vars = c("sex", "exp.day"),
+  standardize = FALSE
+)
 }
 \arguments{
 \item{model}{Full mixed model.}
 
-\item{adjust_vars}{Variables retained
-in every model.}
+\item{adjust_vars}{Variables retained in all
+models during decomposition.}
+
+\item{standardize}{Logical.}
 }
 \value{
 variance_partition object.
 }
 \description{
-Partition explained variance among
-candidate physiological mechanisms
-using Shapley decomposition.
+Partition explained variance among candidate
+physiological mechanisms using Shapley
+decomposition of marginal mixed-model R².
 }
