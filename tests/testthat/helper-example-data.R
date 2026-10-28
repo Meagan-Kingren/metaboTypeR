@@ -1,4 +1,11 @@
-data("sham_example", package = "metaboTypeR")
+data(
+  "sham_example",
+  package = "metaboTypeR"
+)
+
+# ------------------------------------------
+# Treatment explanation object
+# ------------------------------------------
 
 test_results <-
 
@@ -23,6 +30,10 @@ test_results <-
     )
 
   )
+
+# ------------------------------------------
+# Full model for variance partition tests
+# ------------------------------------------
 
 test_mod <-
 
