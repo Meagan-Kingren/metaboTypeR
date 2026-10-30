@@ -1,0 +1,21 @@
+$stable
+[1] TRUE
+
+$stability_level
+[1] "stable"
+
+$total_partitioned_r2
+[1] 0.3627957
+
+$negative_shapley_values
+[1] 0
+
+$singular_models
+[1] 0
+
+$unstable_total_variance
+[1] FALSE
+
+$interpretation
+[1] "Attribution results appear stable. No major instability indicators were detected."
+

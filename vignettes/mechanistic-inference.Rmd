@@ -170,6 +170,256 @@ cat(
 )
 ```
 
+# Choosing the Correct Analysis Framework
+
+metaboTypeR supports multiple complementary inference frameworks. These analyses answer different biological questions and should not be interpreted interchangeably.
+
+## Treatment Explanation
+
+Use:
+
+```r
+explain_outcome()
+```
+
+Question:
+
+> Why does treatment X affect phenotype Y?
+
+Examples:
+
+- Why does burn injury alter energy expenditure?
+- Why does thermoneutral housing alter metabolism?
+- Why does a drug alter substrate utilization?
+
+Example:
+
+```r
+results <-
+
+  explain_outcome(
+
+    data = sham_example,
+
+    outcome = "kcal_hr_M",
+
+    treatment = "housing_temp",
+
+    baseline = c(
+      "sex",
+      "housing_temp",
+      "exp.day"
+    ),
+
+    candidate_covariates = c(
+      "BodyMass_Mnz_QC",
+      "PedMeters_QC",
+      "FoodInA_QC"
+    )
+
+  )
+```
+
+Treatment explanation evaluates whether candidate physiological variables explain an observed treatment effect.
+
+---
+
+## Phenotype Attribution
+
+Use:
+
+```r
+explain_phenotype()
+```
+
+Question:
+
+> What explains variation in a phenotype across the entire study population?
+
+Example:
+
+```r
+results <-
+
+  explain_phenotype(
+
+    data = sham_example,
+
+    outcome = "kcal_hr_M",
+
+    adjustment_covariates = c(
+      "sex",
+      "exp.day"
+    ),
+
+    explanatory_covariates = c(
+      "injury",
+      "housing_temp",
+      "Food_QC",
+      "BodyMass_QC",
+      "PedMeters_QC"
+    )
+
+  )
+```
+
+Unlike treatment explanation, no variable is treated as privileged. All explanatory variables compete equally for variance attribution.
+
+---
+
+## Driver Attribution
+
+Question:
+
+> Which experimental manipulations drive the phenotype?
+
+Examples of driver variables:
+
+```text
+injury
+housing temperature
+diet
+drug treatment
+genotype
+```
+
+Example:
+
+```r
+driver_results <-
+
+  explain_phenotype(
+
+    data = sham_example,
+
+    outcome = "kcal_hr_M",
+
+    adjustment_covariates = c(
+      "sex",
+      "exp.day"
+    ),
+
+    explanatory_covariates = c(
+      "injury",
+      "housing_temp"
+    ),
+
+    analysis_type = "driver"
+
+  )
+```
+
+Driver attribution is useful when the goal is to identify which experimental interventions contribute most strongly to phenotype variation.
+
+---
+
+## Mechanistic Attribution
+
+Question:
+
+> Through which physiological mechanisms is the phenotype expressed?
+
+Examples of mechanistic variables:
+
+```text
+Food intake
+Body mass
+Activity
+RER
+REE
+TEE
+AEE
+```
+
+Example:
+
+```r
+mechanism_results <-
+
+  explain_phenotype(
+
+    data = burn_qc,
+
+    outcome = "kcal_hr_M",
+
+    adjustment_covariates = c(
+      "sex",
+      "exp.day",
+      "injury",
+      "housing_temp"
+    ),
+
+    explanatory_covariates = c(
+      "Food_QC",
+      "BodyMass_QC",
+      "PedMeters_QC"
+    ),
+
+    analysis_type = "mechanism"
+
+  )
+```
+
+Mechanistic attribution is intended to quantify downstream physiological mediators rather than experimental interventions.
+
+---
+
+## Why Separate Drivers and Mechanisms?
+
+Experimental manipulations and physiological responses exist at different levels of the biological hierarchy.
+
+Example:
+
+```text
+Burn Injury
+          \
+           → Food Intake
+          /
+Housing Temperature
+
+Food Intake → Body Mass
+
+Body Mass → Energy Expenditure
+```
+
+If both drivers and downstream mediators are analyzed simultaneously, variance is often assigned to the downstream physiological variables.
+
+Separating driver attribution from mechanistic attribution frequently produces more biologically interpretable conclusions.
+
+---
+
+## Burn Validation Example
+
+The burn validation dataset demonstrated this distinction clearly.
+
+### Driver Attribution
+
+Question:
+
+> Which experimental intervention drives energy expenditure?
+
+Result:
+
+```text
+Housing temperature explained substantially more variance
+than the burn injury label itself.
+```
+
+### Mechanistic Attribution
+
+Question:
+
+> Through what physiological mechanisms is the phenotype expressed?
+
+Result:
+
+```text
+Food intake explained the largest proportion
+of variance, followed by activity and body mass.
+```
+
+Together, these analyses provide a more complete mechanistic interpretation than either framework alone.
+
 # Report Generation
 
 A report object can be created from the analysis output.
@@ -190,6 +440,104 @@ export_report(
   file = "mechanistic_inference_report.html"
 )
 ```
+
+# Attribution Stability Assessment
+
+Variance attribution may become unstable when explanatory variables are highly correlated.
+
+Examples include:
+
+- Food intake and body mass
+- Activity and energy expenditure
+- Housing temperature and downstream physiological responses
+
+metaboTypeR automatically evaluates:
+
+- Negative Shapley values
+- Singular submodels
+- Non-positive total attributed variance
+
+and classifies analyses into three levels.
+
+## Stable
+
+A stable attribution has:
+
+- Positive total attributed variance
+- No negative Shapley values
+- No singular submodels
+
+Stable analyses may be interpreted normally.
+
+---
+
+## Caution
+
+A cautionary attribution has:
+
+- Positive total attributed variance
+- Limited instability indicators
+- One or more minor decomposition warnings
+
+These results may still be biologically informative but should be interpreted carefully.
+
+---
+
+## Unstable
+
+An unstable attribution has:
+
+- Non-positive total attributed variance
+- Multiple negative Shapley values
+- Singular submodels
+
+Percentage attributions should not be interpreted for unstable models.
+
+---
+
+## Validation Examples
+
+### Thermoneutrality
+
+Driver Attribution
+
+```text
+Stable
+```
+
+Mechanistic Attribution
+
+```text
+Unstable
+```
+
+Strong correlations among food intake, body mass, activity, and housing temperature prevented reliable decomposition.
+
+The thermoneutral dataset serves as a positive-control validation of the attribution stability framework.
+
+---
+
+### Burn Injury
+
+Driver Attribution
+
+```text
+Caution
+```
+
+Mechanistic Attribution
+
+```text
+Stable
+```
+
+The burn dataset produced a stable mechanistic decomposition with positive attributed variance and no singular models.
+
+These analyses demonstrated that housing temperature was the dominant experimental driver of energy expenditure variation, while food intake emerged as a major physiological mediator.
+
+---
+
+These validation studies demonstrate that treatment explanation, driver attribution, mechanistic attribution, and attribution stability assessment represent complementary analytical frameworks that should be interpreted together rather than independently.
 
 # Summary
 

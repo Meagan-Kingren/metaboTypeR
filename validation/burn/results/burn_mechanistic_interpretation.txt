@@ -1,0 +1,1 @@
+Mechanistic Attribution Analysis. housing_temp explained the largest proportion of phenotype variance (52.3%), followed by Food_QC (33.8%). PedMeters_QC explained 7.6% of phenotype variance. Variance attribution was estimated using Shapley decomposition.

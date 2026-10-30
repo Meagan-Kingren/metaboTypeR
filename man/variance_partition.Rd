@@ -13,8 +13,8 @@ variance_partition(
 \arguments{
 \item{model}{Full mixed model.}
 
-\item{adjust_vars}{Variables retained in all
-models during decomposition.}
+\item{adjust_vars}{Variables retained in
+all models.}
 
 \item{standardize}{Logical.}
 }
@@ -22,7 +22,7 @@ models during decomposition.}
 variance_partition object.
 }
 \description{
-Partition explained variance among candidate
-physiological mechanisms using Shapley
-decomposition of marginal mixed-model R².
+Partition explained variance among
+candidate explanatory variables using
+Shapley decomposition.
 }

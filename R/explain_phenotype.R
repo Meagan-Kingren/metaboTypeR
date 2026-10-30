@@ -1,16 +1,17 @@
 #' Explain Phenotype Variation
 #'
-#' Quantify biological contributors to
-#' phenotype variability.
+#' Quantify contributors to phenotype variation
+#' using Shapley variance decomposition.
 #'
-#' @param data Data frame.
+#' @param data Data frame containing phenotype data.
 #' @param outcome Outcome variable.
 #' @param adjustment_covariates Variables retained in all models.
-#' @param explanatory_covariates Candidate explanatory variables.
-#' @param subject_var Subject identifier.
-#' @param day_var Time variable.
+#' @param explanatory_covariates Variables evaluated for attribution.
+#' @param analysis_type One of "general", "driver", or "mechanism".
+#' @param subject_var Subject identifier column.
+#' @param day_var Time variable column.
 #'
-#' @return metabo_phenotype object.
+#' @return A metabo_phenotype object.
 #'
 #' @export
 
@@ -24,11 +25,23 @@ explain_phenotype <- function(
 
   explanatory_covariates,
 
+  analysis_type = c(
+    "general",
+    "driver",
+    "mechanism"
+  ),
+
   subject_var = "subject.id",
 
   day_var = "exp.day"
 
 ) {
+
+  analysis_type <-
+
+    match.arg(
+      analysis_type
+    )
 
   full_model <-
 
@@ -46,15 +59,27 @@ explain_phenotype <- function(
 
       ),
 
-      subject_var = subject_var,
+      subject_var =
+        subject_var,
 
-      day_var = day_var
+      day_var =
+        day_var
 
     )
 
   phenotype <- list(
 
-    model = full_model,
+    model =
+      full_model,
+
+    analysis_type =
+      analysis_type,
+
+    adjustment_covariates =
+      adjustment_covariates,
+
+    explanatory_covariates =
+      explanatory_covariates,
 
     variance_partition =
 
@@ -63,6 +88,12 @@ explain_phenotype <- function(
       )
 
   )
+
+  phenotype$stability <-
+
+    check_attribution_stability(
+      phenotype
+    )
 
   phenotype$interpretation <-
 

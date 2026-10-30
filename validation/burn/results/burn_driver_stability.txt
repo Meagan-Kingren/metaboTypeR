@@ -1,0 +1,21 @@
+$stable
+[1] FALSE
+
+$stability_level
+[1] "caution"
+
+$total_partitioned_r2
+[1] 0.2813273
+
+$negative_shapley_values
+[1] 1
+
+$singular_models
+[1] 0
+
+$unstable_total_variance
+[1] FALSE
+
+$interpretation
+[1] "Attribution results should be interpreted with caution. A small number of negative Shapley values were detected."
+

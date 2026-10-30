@@ -2,107 +2,55 @@
 
 ## Objective
 
-Validate that **metaboTypeR** can process, harmonize,
-align, merge, quality-control, and analyze a complex 
-multi-run burn injury study collected across independent 
-Promethion experiments.
+Validate that metaboTypeR can process, harmonize, and analyze a complex multi-run burn injury study collected across multiple Promethion cohorts.
 
 ---
 
-# Dataset Structure
+# Dataset Description
 
-### Inputs
+Inputs:
 
 - Six independent Promethion time-series exports
 - Burn metadata file
 - Run-start alignment file
 - Circadian summary dataset
 
-### Workflow
+Outcome:
 
 ```text
-import_promethion_runs()
-          ↓
-harmonize_promethion_types()
-          ↓
-add_metadata()
-          ↓
-align_experiment_runs()
-          ↓
-assign_circadian()
-          ↓
-merge_circadian()
-          ↓
-run_qc()
-          ↓
-explain_outcome()
-          ↓
-explain_phenotype()
+kcal_hr_M
+```
+
+Primary experimental manipulation:
+
+```text
+injury
+```
+
+Secondary experimental manipulation:
+
+```text
+housing_temp
 ```
 
 ---
 
 # Data Engineering Validation
 
-## Multi-run Import
-
-All six Promethion runs imported successfully.
-
-The importer automatically harmonized inconsistent data types across exports, including:
-
-- Animal IDs
-- Food intake variables
-- Water intake variables
-- Environmental variables
-
-An audit trail of all conversions was generated during import.
-
-### Example Harmonizations
+Validated workflow:
 
 ```text
-FoodInA_M: character → numeric
-WaterInA_M: character → numeric
-Animal: numeric → character
-EnviroTemp_M: character → numeric
-```
-
----
-
-## Run Alignment
-
-Run-specific biological start times were supplied using:
-
-```text
-run_start.csv
-```
-
-These were used to generate:
-
-```text
-exp.min
-exp.hour
-exp.day
-```
-
-allowing cohorts collected months apart to be aligned
-to a common biological timeline.
-
----
-
-## Circadian Integration
-
-Merge Keys:
-
-```text
-Time-Series:
-subject.id
-exp.day_merge
-Cycle
-
-Circadian:
-Animal
-exp.day
-Cycle
+import_promethion_runs()
+        ↓
+harmonize_promethion_types()
+        ↓
+add_metadata()
+        ↓
+align_experiment_runs()
+        ↓
+assign_circadian()
+        ↓
+merge_circadian()
 ```
 
 ### Merge Performance
@@ -110,20 +58,16 @@ Cycle
 | Metric | Value |
 |----------|----------:|
 | Total Rows | 33,723 |
-| Circadian Matches | 33,013 |
+| Rows with Circadian Data | 33,013 |
 | Merge Success | 97.9% |
-
-Most unmatched observations were associated 
-with pre-experimental measurements that lacked 
-corresponding circadian summaries.
 
 ---
 
-# Burn Treatment-Explanation Validation
+# Treatment Explanation
 
 ## Biological Question
 
-**Why does burn injury alter energy expenditure?**
+Why does burn injury alter energy expenditure?
 
 ### Treatment Variable
 
@@ -140,9 +84,7 @@ PedMeters_QC
 housing_temp
 ```
 
----
-
-## Variance Partition
+### Results
 
 | Variable | Variance Explained (%) |
 |----------|----------------------:|
@@ -152,47 +94,17 @@ housing_temp
 | BodyMass_QC | 6.3 |
 | injury | 0.02 |
 
----
+### Interpretation
 
-## Relative Importance
-
-| Variable | Relative Importance (%) |
-|----------|------------------------:|
-| Food_QC | 62.1 |
-| BodyMass_QC | 21.8 |
-| PedMeters_QC | 12.3 |
-| housing_temp | 3.8 |
+Housing temperature accounted for the largest proportion of explained variance in energy expenditure, followed by food intake. Adjustment for the evaluated mechanistic variables altered the injury coefficient by approximately 1%, indicating that burn injury remained a largely independent determinant of energy expenditure.
 
 ---
 
-## Treatment Attenuation
-
-Full model attenuation:
-
-```text
-~1%
-```
-
----
-
-## Interpretation
-
-Housing temperature accounted for the largest
-proportion of explained variance in energy 
-expenditure, followed by food intake. Activity
-and body mass contributed smaller portions of 
-variance. Adjustment for all candidate covariates
-altered the injury coefficient by approximately 1%,
-indicating that burn injury remained a largely 
-independent determinant of energy expenditure.
-
----
-
-# Burn Phenotype Attribution Validation
+# Driver Attribution
 
 ## Biological Question
 
-**What explains variation in energy expenditure across all animals?**
+Which experimental manipulations drive variation in energy expenditure?
 
 ### Adjustment Variables
 
@@ -201,99 +113,75 @@ sex
 exp.day
 ```
 
-### Explanatory Variables
+### Driver Variables
 
 ```text
 injury
 housing_temp
+```
+
+### Attribution Stability
+
+| Analysis | Stability |
+|-----------|-----------|
+| Driver Attribution | Caution |
+
+### Interpretation
+
+Driver attribution produced a largely stable decomposition but identified a small number of negative Shapley values.
+
+Housing temperature emerged as the dominant experimental driver of energy expenditure variability.
+
+Burn injury contributed little unique variance after accounting for housing temperature.
+
+---
+
+# Mechanistic Attribution
+
+## Biological Question
+
+Through which physiological mechanisms is the phenotype expressed?
+
+### Adjustment Variables
+
+```text
+sex
+exp.day
+injury
+housing_temp
+```
+
+### Mechanism Variables
+
+```text
 Food_QC
 BodyMass_QC
 PedMeters_QC
 ```
 
----
+### Attribution Stability
 
-## Variance Partition
+| Analysis | Stability |
+|-----------|-----------|
+| Mechanistic Attribution | Stable |
 
-| Variable | Variance Explained (%) |
-|----------|----------------------:|
-| housing_temp | 52.3 |
-| Food_QC | 33.8 |
-| PedMeters_QC | 7.6 |
-| BodyMass_QC | 6.3 |
-| injury | 0.02 |
+### Interpretation
 
----
+Mechanistic attribution produced a stable decomposition with positive attributed variance and no singular models.
 
-## Interpretation
+Food intake explained the largest proportion of phenotype variance, followed by activity and body mass.
 
-Across the study population, housing temperature 
-explained the largest proportion of energy expenditure 
-variability. Food intake explained an additional large 
-fraction of variance. Activity and body mass explained 
-smaller proportions. Once downstream physiological 
-variables were included, the binary burn injury variable
-contributed little unique explanatory variance.
-
-This suggests that a substantial fraction of burn-
-associated variability may be expressed through 
-downstream physiological responses rather than the 
-injury label itself.
+These results suggest that food intake is a major physiological mediator of energy expenditure variation in the burn model.
 
 ---
 
-# Lessons Learned
+# Attribution Stability Summary
 
-This validation study revealed the importance of distinguishing between two analytical frameworks:
-
-## Treatment Explanation
-
-```r
-explain_outcome()
-```
-
-Question:
-
-> Why does treatment X affect phenotype Y?
-
-Examples:
-
-- Burn injury
-- Thermoneutral housing
-- Pharmacological interventions
-
-Outputs:
-
-- Treatment attenuation
-- Treatment persistence
-- Effect sizes
-- Variance partitioning
-
----
-
-## Phenotype Attribution
-
-```r
-explain_phenotype()
-```
-
-Question:
-
-> What variables explain variation in phenotype Y?
-
-Examples:
-
-- injury
-- housing temperature
-- food intake
-- body mass
-- activity
-
-Outputs:
-
-- Variance partitioning
-- Phenotype attribution
-- Mechanistic interpretation
+| Analysis | Stability |
+|-----------|-----------|
+| Treatment Explanation | Stable |
+| Driver Attribution | Caution |
+| Mechanistic Attribution | Stable |
 
 ---
 
@@ -301,39 +189,18 @@ Outputs:
 
 ✅ Multi-run import validated
 
-✅ Data-type harmonization validated
-
 ✅ Metadata integration validated
 
-✅ Run-start alignment validated
+✅ Run alignment validated
 
 ✅ Circadian integration validated
 
-✅ QC workflow validated
+✅ Treatment Explanation validated
 
-✅ Treatment-explanation framework validated
+✅ Driver Attribution validated
 
-✅ Phenotype-attribution framework validated
+✅ Mechanistic Attribution validated
 
-The burn dataset represents the first complete end-to-end 
-validation of metaboTypeR on a biologically complex, multi-cohort 
-metabolic phenotyping study.
+✅ Attribution Stability Assessment validated
 
-
-## Driver Attribution
-
-Explanatory variables:
-
-- injury
-- housing temperature
-
-Result:
-
-housing temperature accounted for nearly all
-unique variance in energy expenditure, whereas
-burn injury contributed little unique variance.
-
-This result is consistent with prior manual
-analysis indicating that housing temperature
-was the dominant determinant of hypermetabolism
-within this study.
+The burn dataset represents the first complete end-to-end validation of metaboTypeR on a biologically complex multi-cohort metabolic phenotyping study.

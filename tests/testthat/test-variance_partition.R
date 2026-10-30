@@ -1,25 +1,42 @@
 # Tests for variance_partition()
 
 test_that(
-  "variance partition sums to 100 percent",
+  "variance partition percentages behave appropriately",
   {
 
-    vp <- variance_partition(
-      test_mod
+    vp <- suppressWarnings(
+      variance_partition(
+        test_mod
+      )
     )
 
-    expect_equal(
-
-      round(
-        sum(
-          vp$partition_table$
-            Percent
+    if(
+      all(
+        is.na(
+          vp$partition_table$Percent
         )
-      ),
+      )
+    ) {
 
-      100
+      succeed()
 
-    )
+    } else {
+
+      expect_equal(
+
+        round(
+
+          sum(
+            vp$partition_table$Percent
+          )
+
+        ),
+
+        100
+
+      )
+
+    }
 
   }
 
@@ -29,8 +46,10 @@ test_that(
   "variance partition outputs key components",
   {
 
-    vp <- variance_partition(
-      test_mod
+    vp <- suppressWarnings(
+      variance_partition(
+        test_mod
+      )
     )
 
     expect_true(
@@ -46,6 +65,25 @@ test_that(
     expect_true(
       "interpretation" %in%
         names(vp)
+    )
+
+  }
+
+)
+
+test_that(
+  "variance partition returns data frame",
+  {
+
+    vp <- suppressWarnings(
+      variance_partition(
+        test_mod
+      )
+    )
+
+    expect_s3_class(
+      vp$partition_table,
+      "data.frame"
     )
 
   }

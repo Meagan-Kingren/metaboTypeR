@@ -9,27 +9,30 @@ explain_phenotype(
   outcome,
   adjustment_covariates,
   explanatory_covariates,
+  analysis_type = c("general", "driver", "mechanism"),
   subject_var = "subject.id",
   day_var = "exp.day"
 )
 }
 \arguments{
-\item{data}{Data frame.}
+\item{data}{Data frame containing phenotype data.}
 
 \item{outcome}{Outcome variable.}
 
 \item{adjustment_covariates}{Variables retained in all models.}
 
-\item{explanatory_covariates}{Candidate explanatory variables.}
+\item{explanatory_covariates}{Variables evaluated for attribution.}
 
-\item{subject_var}{Subject identifier.}
+\item{analysis_type}{One of "general", "driver", or "mechanism".}
 
-\item{day_var}{Time variable.}
+\item{subject_var}{Subject identifier column.}
+
+\item{day_var}{Time variable column.}
 }
 \value{
-metabo_phenotype object.
+A metabo_phenotype object.
 }
 \description{
-Quantify biological contributors to
-phenotype variability.
+Quantify contributors to phenotype variation
+using Shapley variance decomposition.
 }

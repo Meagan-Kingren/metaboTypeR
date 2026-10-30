@@ -1,0 +1,1 @@
+Driver Attribution Analysis. housing_temp explained the largest proportion of phenotype variance (100.1%), followed by injury (-0.1%). Variance attribution was estimated using Shapley decomposition.

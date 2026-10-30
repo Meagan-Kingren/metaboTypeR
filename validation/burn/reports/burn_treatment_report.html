@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>metaboTypeR Report</title>
+
+<style>
+
+body {
+  font-family: Arial, sans-serif;
+  margin: 40px;
+  max-width: 1100px;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+table, th, td {
+  border: 1px solid #CCCCCC;
+}
+
+th, td {
+  padding: 8px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>metaboTypeR Mechanistic Inference Report</h1>
+
+<h2>Interpretation</h2>
+
+<p>housing_temp accounted for the largest share of explained variance (52.3%), followed by Food_QC (33.8%). Locomotor activity contributed 7.6% of explained variance. Adjustment for the candidate covariates altered the treatment effect by approximately 1% in the full model. Together, these findings suggest that body mass and food intake contribute substantially to phenotype variation, but do not fully explain the observed treatment effect.</p>
+
+<h2>Results Narrative</h2>
+
+<p>housing_temp accounted for the largest proportion of explained variance (52.3%), followed by Food_QC (33.8%) and PedMeters_QC (7.6%). Adjustment for the complete covariate set altered the treatment effect by approximately 1%, indicating that the evaluated covariates contribute substantially to phenotype variation but do not fully explain the observed treatment effect.</p>
+
+<h2>Variance Partition Table</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> Variable </th>
+   <th style="text-align:right;"> Shapley_R2 </th>
+   <th style="text-align:right;"> Percent </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> housing_temp </td>
+   <td style="text-align:right;"> 0.1896051 </td>
+   <td style="text-align:right;"> 52.2622413 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC </td>
+   <td style="text-align:right;"> 0.1226659 </td>
+   <td style="text-align:right;"> 33.8113018 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> PedMeters_QC </td>
+   <td style="text-align:right;"> 0.0274321 </td>
+   <td style="text-align:right;"> 7.5613149 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC </td>
+   <td style="text-align:right;"> 0.0230107 </td>
+   <td style="text-align:right;"> 6.3426104 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> injury </td>
+   <td style="text-align:right;"> 0.0000817 </td>
+   <td style="text-align:right;"> 0.0225317 </td>
+  </tr>
+</tbody>
+</table>
+
+<h2>Model Diagnostics</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> Model </th>
+   <th style="text-align:left;"> Converged </th>
+   <th style="text-align:left;"> Singular </th>
+   <th style="text-align:right;"> Max_Gradient </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> injury </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> housing_temp </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+injury </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC+injury </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> injury+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> housing_temp+injury </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+Food_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+housing_temp </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC+housing_temp </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> housing_temp+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+Food_QC+injury </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+injury+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+housing_temp+injury </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC+injury+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC+housing_temp+injury </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> housing_temp+injury+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+Food_QC+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+Food_QC+housing_temp </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+housing_temp+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC+housing_temp+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+Food_QC+injury+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+Food_QC+housing_temp+injury </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+housing_temp+injury+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> Food_QC+housing_temp+injury+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+Food_QC+housing_temp+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> BodyMass_QC+Food_QC+housing_temp+injury+PedMeters_QC </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> FALSE </td>
+   <td style="text-align:right;"> NA </td>
+  </tr>
+</tbody>
+</table>
+
+<h2>Treatment Attenuation</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;">   </th>
+   <th style="text-align:left;"> Model </th>
+   <th style="text-align:right;"> Treatment_Effect </th>
+   <th style="text-align:right;"> Percent_Change </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> baseline </td>
+   <td style="text-align:left;"> baseline </td>
+   <td style="text-align:right;"> -0.0082243 </td>
+   <td style="text-align:right;"> 0.0000000 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_BodyMass_QC </td>
+   <td style="text-align:left;"> plus_BodyMass_QC </td>
+   <td style="text-align:right;"> -0.0202313 </td>
+   <td style="text-align:right;"> -145.9941973 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_Food_QC </td>
+   <td style="text-align:left;"> plus_Food_QC </td>
+   <td style="text-align:right;"> 0.0083547 </td>
+   <td style="text-align:right;"> 201.5852276 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_PedMeters_QC </td>
+   <td style="text-align:left;"> plus_PedMeters_QC </td>
+   <td style="text-align:right;"> -0.0135357 </td>
+   <td style="text-align:right;"> -64.5815852 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_housing_temp </td>
+   <td style="text-align:left;"> plus_housing_temp </td>
+   <td style="text-align:right;"> -0.0103776 </td>
+   <td style="text-align:right;"> -26.1825029 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> full </td>
+   <td style="text-align:left;"> full </td>
+   <td style="text-align:right;"> -0.0081460 </td>
+   <td style="text-align:right;"> 0.9521487 </td>
+  </tr>
+</tbody>
+</table>
+
+<h2>Effect Sizes</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;">   </th>
+   <th style="text-align:left;"> Model </th>
+   <th style="text-align:right;"> N </th>
+   <th style="text-align:right;"> AIC </th>
+   <th style="text-align:right;"> BIC </th>
+   <th style="text-align:right;"> logLik </th>
+   <th style="text-align:right;"> delta_AIC </th>
+   <th style="text-align:right;"> AIC_improvement </th>
+   <th style="text-align:right;"> Relative_Importance </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> 2 </td>
+   <td style="text-align:left;"> plus_Food_QC </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -71017.59 </td>
+   <td style="text-align:right;"> -70934.34 </td>
+   <td style="text-align:right;"> 35518.79 </td>
+   <td style="text-align:right;"> 638.7238 </td>
+   <td style="text-align:right;"> 1340.01553 </td>
+   <td style="text-align:right;"> 0.6212156 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> 3 </td>
+   <td style="text-align:left;"> plus_BodyMass_QC </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -70147.01 </td>
+   <td style="text-align:right;"> -70063.76 </td>
+   <td style="text-align:right;"> 35083.50 </td>
+   <td style="text-align:right;"> 1509.3043 </td>
+   <td style="text-align:right;"> 469.43502 </td>
+   <td style="text-align:right;"> 0.2176246 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> 4 </td>
+   <td style="text-align:left;"> plus_PedMeters_QC </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -69943.34 </td>
+   <td style="text-align:right;"> -69860.09 </td>
+   <td style="text-align:right;"> 34981.67 </td>
+   <td style="text-align:right;"> 1712.9722 </td>
+   <td style="text-align:right;"> 265.76713 </td>
+   <td style="text-align:right;"> 0.1232065 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> 5 </td>
+   <td style="text-align:left;"> plus_housing_temp </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -69759.44 </td>
+   <td style="text-align:right;"> -69676.20 </td>
+   <td style="text-align:right;"> 34889.72 </td>
+   <td style="text-align:right;"> 1896.8709 </td>
+   <td style="text-align:right;"> 81.86841 </td>
+   <td style="text-align:right;"> 0.0379532 </td>
+  </tr>
+</tbody>
+</table>
+
+<h2>Model Comparison</h2>
+
+<table>
+ <thead>
+  <tr>
+   <th style="text-align:left;"> Model </th>
+   <th style="text-align:right;"> N </th>
+   <th style="text-align:right;"> AIC </th>
+   <th style="text-align:right;"> BIC </th>
+   <th style="text-align:right;"> logLik </th>
+   <th style="text-align:right;"> delta_AIC </th>
+  </tr>
+ </thead>
+<tbody>
+  <tr>
+   <td style="text-align:left;"> full </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -71656.31 </td>
+   <td style="text-align:right;"> -71548.09 </td>
+   <td style="text-align:right;"> 35841.16 </td>
+   <td style="text-align:right;"> 0.0000 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_Food_QC </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -71017.59 </td>
+   <td style="text-align:right;"> -70934.34 </td>
+   <td style="text-align:right;"> 35518.79 </td>
+   <td style="text-align:right;"> 638.7238 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_BodyMass_QC </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -70147.01 </td>
+   <td style="text-align:right;"> -70063.76 </td>
+   <td style="text-align:right;"> 35083.50 </td>
+   <td style="text-align:right;"> 1509.3043 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_PedMeters_QC </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -69943.34 </td>
+   <td style="text-align:right;"> -69860.09 </td>
+   <td style="text-align:right;"> 34981.67 </td>
+   <td style="text-align:right;"> 1712.9722 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> plus_housing_temp </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -69759.44 </td>
+   <td style="text-align:right;"> -69676.20 </td>
+   <td style="text-align:right;"> 34889.72 </td>
+   <td style="text-align:right;"> 1896.8709 </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> baseline </td>
+   <td style="text-align:right;"> 30466 </td>
+   <td style="text-align:right;"> -69677.57 </td>
+   <td style="text-align:right;"> -69602.65 </td>
+   <td style="text-align:right;"> 34847.79 </td>
+   <td style="text-align:right;"> 1978.7394 </td>
+  </tr>
+</tbody>
+</table>
+
+</body>
+
+</html>

@@ -1,12 +1,12 @@
 #' Variance Partitioning
 #'
-#' Partition explained variance among candidate
-#' physiological mechanisms using Shapley
-#' decomposition of marginal mixed-model R².
+#' Partition explained variance among
+#' candidate explanatory variables using
+#' Shapley decomposition.
 #'
 #' @param model Full mixed model.
-#' @param adjust_vars Variables retained in all
-#'   models during decomposition.
+#' @param adjust_vars Variables retained in
+#' all models.
 #' @param standardize Logical.
 #'
 #' @return variance_partition object.
@@ -37,12 +37,143 @@ variance_partition <- function(
 
     )
 
+  # ------------------------------------------
+  # Single-variable special case
+  # ------------------------------------------
+
+  if(nrow(tab) == 1) {
+
+    tab$Percent <- 100
+
+    out <- list(
+
+      partition_table =
+        tab,
+
+      diagnostics =
+        NULL,
+
+      total_partitioned_r2 =
+        tab$Shapley_R2,
+
+      method =
+        "Single-variable attribution",
+
+      adjust_vars =
+        adjust_vars,
+
+      interpretation =
+
+        paste0(
+
+          tab$Variable,
+
+          " explained 100% of the attributed variance because it was the only explanatory variable provided."
+
+        )
+
+    )
+
+    class(out) <-
+
+      "variance_partition"
+
+    return(out)
+
+  }
+
   total_r2 <-
 
     sum(
       tab$Shapley_R2,
       na.rm = TRUE
     )
+
+  # ------------------------------------------
+  # Unstable decomposition
+  # ------------------------------------------
+
+  if(
+    is.na(total_r2) ||
+    total_r2 <= 0
+  ) {
+
+    warning(
+
+      paste0(
+
+        "Variance partition unstable because total attributed variance is non-positive (",
+
+        round(total_r2, 6),
+
+        "). Percentages are not interpretable."
+
+      )
+
+    )
+
+    tab$Percent <- NA_real_
+
+    diagnostics <-
+
+      check_model_stability(
+
+        fit_subset_models(
+
+          model = model,
+
+          adjust_vars =
+            adjust_vars,
+
+          standardize =
+            standardize
+
+        )
+
+      )
+
+    out <- list(
+
+      partition_table =
+        tab,
+
+      diagnostics =
+        diagnostics,
+
+      total_partitioned_r2 =
+        total_r2,
+
+      method =
+        "Shapley decomposition",
+
+      adjust_vars =
+        adjust_vars,
+
+      interpretation =
+
+        paste0(
+
+          "Variance attribution was unstable because the total attributed variance was non-positive (",
+
+          round(total_r2, 6),
+
+          "). Interpret raw Shapley values with caution."
+
+        )
+
+    )
+
+    class(out) <-
+
+      "variance_partition"
+
+    return(out)
+
+  }
+
+  # ------------------------------------------
+  # Normal case
+  # ------------------------------------------
 
   tab$Percent <-
 
@@ -59,9 +190,7 @@ variance_partition <- function(
       ),
     ]
 
-  rownames(tab) <-
-
-    NULL
+  rownames(tab) <- NULL
 
   fits <-
 

@@ -7,11 +7,12 @@
 interpret_phenotype(phenotype)
 }
 \arguments{
-\item{phenotype}{metabo_phenotype object.}
+\item{phenotype}{A metabo_phenotype object.}
 }
 \value{
-Character string.
+Character string containing an interpretation.
 }
 \description{
-Interpret Phenotype Attribution
+Generate human-readable interpretations
+of phenotype attribution analyses.
 }

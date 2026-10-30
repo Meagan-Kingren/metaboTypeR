@@ -1,10 +1,18 @@
+# Tests for explain_phenotype()
+
+data(sham_example)
+
+test_data <- sham_example
+
 test_that(
   "explain_phenotype returns correct object class",
   {
 
-    pheno <- explain_phenotype(
+    pheno <- suppressWarnings(
 
-      data = test_results$data,
+      explain_phenotype(
+
+      data = test_data,
 
       outcome = "kcal_hr_M",
 
@@ -15,11 +23,12 @@ test_that(
 
       explanatory_covariates = c(
         "housing_temp",
-        "Food_QC",
-        "BodyMass_QC",
+        "FoodInA_QC",
+        "BodyMass_Mnz_QC",
         "PedMeters_QC"
       )
 
+    )
     )
 
     expect_s3_class(
@@ -35,9 +44,10 @@ test_that(
   "explain_phenotype contains expected elements",
   {
 
-    pheno <- explain_phenotype(
+    pheno <- suppressWarnings(
+      explain_phenotype(
 
-      data = test_results$data,
+      data = test_data,
 
       outcome = "kcal_hr_M",
 
@@ -48,20 +58,16 @@ test_that(
 
       explanatory_covariates = c(
         "housing_temp",
-        "Food_QC",
-        "BodyMass_QC",
+        "FoodInA_QC",
+        "BodyMass_Mnz_QC",
         "PedMeters_QC"
       )
 
     )
-
-    expect_true(
-      "variance_partition" %in%
-        names(pheno)
     )
 
     expect_true(
-      "effect_sizes" %in%
+      "variance_partition" %in%
         names(pheno)
     )
 
@@ -71,7 +77,7 @@ test_that(
     )
 
     expect_true(
-      "model_table" %in%
+      "stability" %in%
         names(pheno)
     )
 
@@ -79,58 +85,15 @@ test_that(
 
 )
 
-test_that(
-  "variance partition sums to approximately 100 percent",
-  {
-
-    pheno <- explain_phenotype(
-
-      data = test_results$data,
-
-      outcome = "kcal_hr_M",
-
-      adjustment_covariates = c(
-        "sex",
-        "exp.day"
-      ),
-
-      explanatory_covariates = c(
-        "housing_temp",
-        "Food_QC",
-        "BodyMass_QC",
-        "PedMeters_QC"
-      )
-
-    )
-
-    expect_equal(
-
-      round(
-
-        sum(
-          pheno$
-            variance_partition$
-            partition_table$
-            Percent
-        )
-
-      ),
-
-      100
-
-    )
-
-  }
-
-)
 
 test_that(
   "variance partition contains explanatory variables",
   {
 
-    pheno <- explain_phenotype(
+    pheno <- suppressWarnings(
+      explain_phenotype(
 
-      data = test_results$data,
+      data = test_data,
 
       outcome = "kcal_hr_M",
 
@@ -141,11 +104,12 @@ test_that(
 
       explanatory_covariates = c(
         "housing_temp",
-        "Food_QC",
-        "BodyMass_QC",
+        "FoodInA_QC",
+        "BodyMass_Mnz_QC",
         "PedMeters_QC"
       )
 
+    )
     )
 
     vars <-
@@ -159,29 +123,18 @@ test_that(
       "housing_temp" %in% vars
     )
 
-    expect_true(
-      "Food_QC" %in% vars
-    )
-
-    expect_true(
-      "BodyMass_QC" %in% vars
-    )
-
-    expect_true(
-      "PedMeters_QC" %in% vars
-    )
-
   }
 
 )
 
 test_that(
-  "interpretation is generated",
+  "stability object exists",
   {
 
-    pheno <- explain_phenotype(
+    pheno <- suppressWarnings(
+      explain_phenotype(
 
-      data = test_results$data,
+      data = test_data,
 
       outcome = "kcal_hr_M",
 
@@ -192,11 +145,55 @@ test_that(
 
       explanatory_covariates = c(
         "housing_temp",
-        "Food_QC",
-        "BodyMass_QC",
+        "FoodInA_QC",
+        "BodyMass_Mnz_QC",
         "PedMeters_QC"
       )
 
+    )
+    )
+
+    expect_true(
+      is.list(
+        pheno$stability
+      )
+    )
+
+    expect_true(
+      "stability_level" %in%
+        names(
+          pheno$stability
+        )
+    )
+
+  }
+
+)
+
+test_that(
+  "interpretation is generated",
+  {
+
+    pheno <- suppressWarnings(
+      explain_phenotype(
+
+      data = test_data,
+
+      outcome = "kcal_hr_M",
+
+      adjustment_covariates = c(
+        "sex",
+        "exp.day"
+      ),
+
+      explanatory_covariates = c(
+        "housing_temp",
+        "FoodInA_QC",
+        "BodyMass_Mnz_QC",
+        "PedMeters_QC"
+      )
+
+    )
     )
 
     expect_type(

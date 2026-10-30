@@ -1,0 +1,21 @@
+$stable
+[1] TRUE
+
+$stability_level
+[1] "stable"
+
+$total_partitioned_r2
+[1] NaN
+
+$negative_shapley_values
+[1] 0
+
+$singular_models
+[1] NA
+
+$unstable_total_variance
+[1] FALSE
+
+$interpretation
+[1] "Single-variable attribution. Stability assessment is not required. The explanatory variable was assigned 100% of the attributed variance."
+

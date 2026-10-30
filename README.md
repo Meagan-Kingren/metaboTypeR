@@ -17,7 +17,8 @@ studies using Promethion and related indirect calorimetry systems.
 
 The package was developed to support longitudinal metabolic studies
 where investigators need to move beyond detecting treatment effects and
-toward identifying the biological variables that explain those effects.
+toward identifying the treatment effects, experimental drivers, and
+physiological mechanisms that explain metabolic phenotypes.
 
 Current functionality includes:
 
@@ -247,16 +248,198 @@ The package uses mixed-effects modeling and model-comparison approaches
 to help distinguish between candidate mechanisms and identify which
 variables provide the greatest explanatory power.
 
+## Analysis Modes
+
+metaboTypeR supports multiple complementary analytical frameworks. These
+analyses answer different biological questions and should not be
+interpreted interchangeably.
+
+### Treatment Explanation
+
+Use:
+
+``` r
+explain_outcome()
+```
+
+Question:
+
+> Why does treatment X affect phenotype Y?
+
+Examples:
+
+- Burn injury
+- Thermoneutral housing
+- Dietary intervention
+- Drug treatment
+
+Outputs:
+
+- Treatment attenuation
+- Treatment persistence
+- Relative importance
+- Variance partitioning
+
 ------------------------------------------------------------------------
+
+### Driver Attribution
+
+Use:
+
+``` r
+explain_drivers()
+```
+
+Question:
+
+> Which experimental manipulations drive phenotype variation?
+
+Examples:
+
+``` text
+injury
+housing_temp
+diet
+drug
+genotype
+```
+
+Driver attribution focuses on upstream experimental variables.
+
+------------------------------------------------------------------------
+
+### Mechanistic Attribution
+
+Use:
+
+``` r
+explain_mechanisms()
+```
+
+Question:
+
+> Through which physiological mechanisms is the phenotype expressed?
+
+Examples:
+
+``` text
+Food intake
+Body mass
+Activity
+RER
+REE
+TEE
+```
+
+Mechanistic attribution focuses on downstream physiological mediators.
+
+------------------------------------------------------------------------
+
+### Why Separate Drivers From Mechanisms?
+
+Experimental manipulations and physiological responses exist at
+different levels of the biological hierarchy.
+
+``` text
+Burn Injury
+          \
+           → Food Intake
+          /
+Housing Temperature
+
+Food Intake → Body Mass
+
+Body Mass → Energy Expenditure
+```
+
+Separating driver attribution from mechanistic attribution often
+produces more biologically interpretable conclusions.
+
+## Attribution Stability
+
+Variance attribution may become unstable when explanatory variables are
+highly correlated or when model decomposition assumptions are violated.
+
+metaboTypeR automatically evaluates:
+
+- Negative Shapley values
+- Singular submodels
+- Non-positive total attributed variance
+
+and classifies analyses as:
+
+### Stable
+
+No major instability indicators detected.
+
+Criteria:
+
+- Positive total attributed variance
+- No singular models
+- No negative Shapley values
+
+### Caution
+
+Minor instability indicators detected.
+
+Criteria:
+
+- One negative Shapley value
+- Positive total attributed variance
+- No singular models
+
+### Unstable
+
+Major instability indicators detected.
+
+Criteria include:
+
+- Multiple negative Shapley values
+- Singular submodels
+- Non-positive total attributed variance
+
+Unstable results should not be interpreted using percentage attribution
+values.
+
+------------------------------------------------------------------------
+
+## Attribution Stability Validation
+
+| Dataset          | Analysis                | Stability |
+|------------------|-------------------------|-----------|
+| Thermoneutrality | Driver Attribution      | Stable    |
+| Thermoneutrality | Mechanistic Attribution | Unstable  |
+| Burn Injury      | Driver Attribution      | Caution   |
+| Burn Injury      | Mechanistic Attribution | Stable    |
+
+These validation studies demonstrate that metaboTypeR not only performs
+attribution analyses but also evaluates whether those analyses are
+mathematically trustworthy.
 
 ## Development Status
 
-Current development includes:
+Current functionality includes:
 
-- Complete-case model comparison
-- Missing-data diagnostics
-- Mechanistic inference framework
-- Treatment attenuation analysis (in development)
+- Promethion data import
+- Metadata integration
+- Experimental alignment
+- Circadian assignment and integration
+- Quality-control filtering
+- Longitudinal mixed-effects modeling
+- Model comparison
+- Treatment explanation
+- Driver attribution
+- Mechanistic attribution
+- Attribution stability assessment
+- Automated interpretation
+- Validation workflows
+
+Current validation datasets include:
+
+- Thermoneutral housing
+- Burn injury
+
+Additional validation studies are in development.
 
 ------------------------------------------------------------------------
 

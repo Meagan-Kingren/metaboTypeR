@@ -36,7 +36,10 @@ utils::globalVariables(
 
     "QR_EE_30",
     "QA_EE_15",
-    "Tot_EE"
+    "Tot_EE",
+
+    "start_time",
+    "exp.min"
 
   )
 

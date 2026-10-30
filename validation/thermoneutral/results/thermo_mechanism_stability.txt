@@ -1,0 +1,21 @@
+$stable
+[1] FALSE
+
+$stability_level
+[1] "unstable"
+
+$total_partitioned_r2
+[1] -0.006886445
+
+$negative_shapley_values
+[1] 3
+
+$singular_models
+[1] 7
+
+$unstable_total_variance
+[1] TRUE
+
+$interpretation
+[1] "Attribution results may be unstable. Negative Shapley values, singular models, or non-positive total attributed variance were detected."
+

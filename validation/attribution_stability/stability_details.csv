@@ -1,0 +1,5 @@
+"Dataset","Analysis","Stability","Negative_Shapley","Singular_Models","Total_Attributed_Variance"
+"Thermoneutral","Driver Attribution","stable",0,NA,NA
+"Thermoneutral","Mechanistic Attribution","unstable",3,7,-0.00688644473751461
+"Burn","Driver Attribution","caution",1,0,0.281327266711643
+"Burn","Mechanistic Attribution","stable",0,0,0.362795680913883

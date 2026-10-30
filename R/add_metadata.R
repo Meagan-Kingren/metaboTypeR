@@ -67,7 +67,7 @@ add_metadata <- function(
       metadata,
 
       by =
-        setNames(
+        stats::setNames(
           metadata_col,
           animal_col
         )
