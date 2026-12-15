@@ -1,238 +1,201 @@
-#' Check Attribution Stability
-#'
-#' Evaluate the stability and interpretability
-#' of Shapley-based attribution analyses.
-#'
-#' @param attribution_result Output from:
-#'   explain_phenotype()
-#'   explain_drivers()
-#'   explain_mechanisms()
-#'
-#' @return List.
-#'
-#' @export
+# ============================================================
+# check_attribution_stability.R
+# metaboTypeR
+#
+# Evaluate numerical and attribution stability.
+# ============================================================
 
 check_attribution_stability <- function(
     attribution_result
 ) {
 
-  vp <-
+  # --------------------------------------------------------
+  # 1. Extract components
+  # --------------------------------------------------------
 
-    attribution_result$
-    variance_partition
+  vp <- attribution_result$variance_partition
 
-  tab <-
-
-    vp$
-    partition_table
-
-  diagnostics <-
-
-    vp$
-    diagnostics
-
-  total_r2 <-
-
-    vp$
-    total_partitioned_r2
-
-  # --------------------------------------------------
-  # Single-variable attribution special case
-  # --------------------------------------------------
-
-  if(nrow(tab) == 1) {
-
-    single_r2 <-
-
-      if(
-        is.na(total_r2) ||
-        is.nan(total_r2)
-      ) {
-
-        tab$Shapley_R2
-
-      } else {
-
-        total_r2
-
-      }
-
-    return(
-
-      list(
-
-        stable = TRUE,
-
-        stability_level = "stable",
-
-        total_partitioned_r2 = single_r2,
-
-        negative_shapley_values = 0,
-
-        singular_models = NA_integer_,
-
-        unstable_total_variance = FALSE,
-
-        interpretation = paste(
-
-          "Single-variable attribution.",
-
-          "Stability assessment is not required.",
-
-          "The explanatory variable was assigned",
-
-          "100% of the attributed variance."
-
-        )
-
-      )
-
+  if (is.null(vp)) {
+    stop(
+      "Attribution result is missing variance_partition.",
+      call. = FALSE
     )
-
   }
 
-  # --------------------------------------------------
-  # Diagnostics
-  # --------------------------------------------------
+  tab <- vp$partition_table
+  diagnostics <- vp$diagnostics
+  total_r2 <- vp$total_partitioned_r2
 
-  negative_shapley_values <-
+  if (!is.data.frame(tab) ||
+      nrow(tab) == 0L ||
+      !all(c("Variable", "Shapley_R2") %in% names(tab))) {
 
-    sum(
-      tab$Shapley_R2 < 0,
+    stop(
+      "Invalid attribution partition table.",
+      call. = FALSE
+    )
+  }
+
+  # --------------------------------------------------------
+  # 2. Validate total attributed R2
+  # --------------------------------------------------------
+
+  unstable_total_variance <-
+    length(total_r2) != 1L ||
+    !is.numeric(total_r2) ||
+    !is.finite(total_r2) ||
+    total_r2 <= 0
+
+  # --------------------------------------------------------
+  # 3. Evaluate Shapley contributions
+  # --------------------------------------------------------
+
+  shapley_values <- tab$Shapley_R2
+
+  invalid_shapley_values <- sum(
+    !is.finite(shapley_values)
+  )
+
+  negative_shapley_values <- sum(
+    shapley_values < -1e-8,
+    na.rm = TRUE
+  )
+
+  # --------------------------------------------------------
+  # 4. Evaluate subset diagnostics
+  # --------------------------------------------------------
+
+  required_diagnostics <- c(
+    "Converged",
+    "Singular",
+    "Max_Gradient"
+  )
+
+  diagnostics_valid <-
+    is.data.frame(diagnostics) &&
+    nrow(diagnostics) > 0L &&
+    all(
+      required_diagnostics %in% names(diagnostics)
+    )
+
+  if (diagnostics_valid) {
+
+    convergence_failures <- sum(
+      is.na(diagnostics$Converged) |
+        !diagnostics$Converged
+    )
+
+    singular_models <- sum(
+      diagnostics$Singular,
       na.rm = TRUE
     )
 
-  singular_models <-
+    unknown_singularity <- sum(
+      is.na(diagnostics$Singular)
+    )
 
-    if(
-      is.null(
-        diagnostics
-      )
-    ) {
+    missing_gradients <- sum(
+      !is.finite(diagnostics$Max_Gradient)
+    )
 
-      NA_integer_
+  } else {
 
-    } else {
+    convergence_failures <- NA_integer_
+    singular_models <- NA_integer_
+    unknown_singularity <- NA_integer_
+    missing_gradients <- NA_integer_
+  }
 
-      sum(
-        diagnostics$Singular,
-        na.rm = TRUE
-      )
+  # --------------------------------------------------------
+  # 5. Classify stability
+  # --------------------------------------------------------
 
-    }
-
-  unstable_total_variance <-
-
-    is.na(total_r2) ||
-    is.nan(total_r2) ||
-    total_r2 <= 0
-
-  # --------------------------------------------------
-  # Stability classification
-  # --------------------------------------------------
-
-  stability_level <- "stable"
-
-  if(
-
+  hard_failure <-
     unstable_total_variance ||
+    invalid_shapley_values > 0L ||
+    (
+      diagnostics_valid &&
+        (
+          convergence_failures > 0L ||
+            singular_models > 0L
+        )
+    )
 
-    (!is.na(singular_models) &&
-     singular_models > 0) ||
+  incomplete_diagnostics <-
+    !diagnostics_valid ||
+    (
+      diagnostics_valid &&
+        (
+          unknown_singularity > 0L ||
+            missing_gradients > 0L
+        )
+    )
 
-    negative_shapley_values > 1
-
-  ) {
+  if (hard_failure) {
 
     stability_level <- "unstable"
 
-  }
-
-  if(
-
-    stability_level != "unstable" &&
-
-    negative_shapley_values == 1
-
+  } else if (
+    incomplete_diagnostics ||
+    negative_shapley_values > 0L
   ) {
 
     stability_level <- "caution"
 
+  } else {
+
+    stability_level <- "stable"
   }
 
-  stable <-
-
-    stability_level == "stable"
-
-  # --------------------------------------------------
-  # Interpretation
-  # --------------------------------------------------
-
-  interpretation <-
-
-    switch(
-
-      stability_level,
-
-      stable =
-
-        paste(
-
-          "Attribution results appear stable.",
-
-          "No major instability indicators were detected."
-
-        ),
-
-      caution =
-
-        paste(
-
-          "Attribution results should be interpreted with caution.",
-
-          "A small number of negative Shapley values were detected."
-
-        ),
-
-      unstable =
-
-        paste(
-
-          "Attribution results may be unstable.",
-
-          "Negative Shapley values, singular models,",
-
-          "or non-positive total attributed variance",
-
-          "were detected."
-
-        )
-
-    )
-
-  list(
-
-    stable =
-      stable,
-
-    stability_level =
-      stability_level,
-
-    total_partitioned_r2 =
-      total_r2,
-
-    negative_shapley_values =
-      negative_shapley_values,
-
-    singular_models =
-      singular_models,
-
-    unstable_total_variance =
-      unstable_total_variance,
-
-    interpretation =
-      interpretation
-
+  stable <- identical(
+    stability_level,
+    "stable"
   )
 
+  # --------------------------------------------------------
+  # 6. Construct interpretation
+  # --------------------------------------------------------
+
+  interpretation <- switch(
+    stability_level,
+
+    stable = paste(
+      "Attribution diagnostics passed the implemented",
+      "stability checks."
+    ),
+
+    caution = paste(
+      "Attribution requires caution because some",
+      "numerical diagnostics are unavailable or",
+      "negative Shapley contributions were detected."
+    ),
+
+    unstable = paste(
+      "Attribution is classified as unstable because",
+      "one or more required numerical or variance",
+      "diagnostics failed."
+    )
+  )
+
+  # --------------------------------------------------------
+  # 7. Return results
+  # --------------------------------------------------------
+
+  list(
+    stable = stable,
+    stability_level = stability_level,
+    total_partitioned_r2 = total_r2,
+    negative_shapley_values =
+      negative_shapley_values,
+    singular_models = singular_models,
+    unstable_total_variance =
+      unstable_total_variance,
+    convergence_failures =
+      convergence_failures,
+    missing_gradients =
+      missing_gradients,
+    invalid_shapley_values =
+      invalid_shapley_values,
+    interpretation = interpretation
+  )
 }

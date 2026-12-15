@@ -1,43 +1,75 @@
-#' Calculate Energy Fractions
-#'
-#' @param data Data frame.
-#'
-#' @return Data frame.
-#'
-#' @export
-
 calculate_energy_components <- function(
     data
 ) {
 
-  req <- c(
-    "QR_EE_30",
-    "QA_EE_15",
-    "Tot_EE"
-  )
-
-  if(
-    !check_columns(
-      data,
-      req
-    )
-  ) {
-    return(data)
-  }
-
   data |>
 
-    dplyr::mutate(
+    dplyr::group_by(
 
-      REE_fraction =
+      subject.id,
 
-        QR_EE_30 /
-        Tot_EE,
+      group,
 
-      AEE_fraction =
+      injury,
 
-        QA_EE_15 /
-        Tot_EE
+      housing_temp,
+
+      sex
+
+    ) |>
+
+    dplyr::summarise(
+
+      TEE =
+
+        mean(
+          Tot_EE,
+          na.rm = TRUE
+        ),
+
+      REE =
+
+        mean(
+          QR_EE_30,
+          na.rm = TRUE
+        ),
+
+      AEE =
+
+        mean(
+          QA_EE_15,
+          na.rm = TRUE
+        ),
+
+      Rest_RER =
+
+        mean(
+          QR_RER_30,
+          na.rm = TRUE
+        ),
+
+      Active_RER =
+
+        mean(
+          QA_RER_15,
+          na.rm = TRUE
+        ),
+
+      Rest_Duration =
+
+        mean(
+          Rdur_hrs,
+          na.rm = TRUE
+        ),
+
+      Active_Duration =
+
+        mean(
+          Adur_hrs,
+          na.rm = TRUE
+        ),
+
+      .groups = "drop"
 
     )
 

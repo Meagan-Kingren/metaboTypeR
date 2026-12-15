@@ -1,306 +1,156 @@
-#' Variance Partitioning
-#'
-#' Partition explained variance among
-#' candidate explanatory variables using
-#' Shapley decomposition.
-#'
-#' @param model Full mixed model.
-#' @param adjust_vars Variables retained in
-#' all models.
-#' @param standardize Logical.
-#'
-#' @return variance_partition object.
-#'
-#' @export
+# ============================================================
+# variance_partition.R
+# metaboTypeR
+#
+# Conditional Shapley variance partitioning.
+# Reuses subset models for attribution and diagnostics.
+# ============================================================
 
 variance_partition <- function(
-
-  model,
-
-  adjust_vars = c(
-    "sex",
-    "exp.day"
-  ),
-
-  standardize = FALSE
-
+    model,
+    adjust_vars = c("sex", "exp.day"),
+    standardize = FALSE
 ) {
 
-  tab <-
+  # --------------------------------------------------------
+  # 1. Validate standardization configuration
+  # --------------------------------------------------------
 
-    shapley_r2(
-
-      model = model,
-
-      adjust_vars =
-        adjust_vars
-
+  if (
+    !is.logical(standardize) ||
+    length(standardize) != 1L ||
+    is.na(standardize)
+  ) {
+    stop(
+      "standardize must be TRUE or FALSE.",
+      call. = FALSE
     )
-
-  # ------------------------------------------
-  # Single-variable special case
-  # ------------------------------------------
-
-  if(nrow(tab) == 1) {
-
-    tab$Percent <- 100
-
-    out <- list(
-
-      partition_table =
-        tab,
-
-      diagnostics =
-        NULL,
-
-      total_partitioned_r2 =
-        tab$Shapley_R2,
-
-      method =
-        "Single-variable attribution",
-
-      adjust_vars =
-        adjust_vars,
-
-      interpretation =
-
-        paste0(
-
-          tab$Variable,
-
-          " explained 100% of the attributed variance because it was the only explanatory variable provided."
-
-        )
-
-    )
-
-    class(out) <-
-
-      "variance_partition"
-
-    return(out)
-
   }
 
-  total_r2 <-
-
-    sum(
-      tab$Shapley_R2,
-      na.rm = TRUE
+  if (standardize) {
+    stop(
+      paste(
+        "standardize = TRUE is not yet supported",
+        "by the validated Shapley workflow."
+      ),
+      call. = FALSE
     )
+  }
 
-  # ------------------------------------------
-  # Unstable decomposition
-  # ------------------------------------------
+  # --------------------------------------------------------
+  # 2. Fit subsets once
+  # --------------------------------------------------------
 
-  if(
-    is.na(total_r2) ||
-    total_r2 <= 0
-  ) {
+  fits <- fit_subset_models(
+    model = model,
+    adjust_vars = adjust_vars,
+    standardize = FALSE
+  )
 
-    warning(
+  # --------------------------------------------------------
+  # 3. Calculate Shapley contributions
+  # --------------------------------------------------------
 
-      paste0(
+  tab <- shapley_r2(
+    model = model,
+    adjust_vars = adjust_vars,
+    fits = fits
+  )
 
-        "Variance partition unstable because total attributed variance is non-positive (",
+  baseline_r2 <- attr(tab, "baseline_r2")
+  full_r2 <- attr(tab, "full_r2")
+  incremental_r2 <- attr(tab, "incremental_r2")
+  efficiency_error <- attr(tab, "efficiency_error")
 
-        round(total_r2, 6),
+  # --------------------------------------------------------
+  # 4. Evaluate the same fitted subset models
+  # --------------------------------------------------------
 
-        "). Percentages are not interpretable."
+  diagnostics <- check_model_stability(
+    fits
+  )
 
-      )
+  total_r2 <- sum(tab$Shapley_R2)
 
-    )
+  # --------------------------------------------------------
+  # 5. Determine percentage interpretability
+  # --------------------------------------------------------
+
+  numerical_ok <-
+    all(diagnostics$Converged %in% TRUE) &&
+    all(diagnostics$Singular %in% FALSE) &&
+    all(is.finite(diagnostics$Max_Gradient))
+
+  variance_ok <-
+    is.finite(total_r2) &&
+    total_r2 > 0 &&
+    all(is.finite(tab$Shapley_R2)) &&
+    all(tab$Shapley_R2 >= 0)
+
+  percentages_interpretable <-
+    numerical_ok && variance_ok
+
+  if (percentages_interpretable) {
+
+    tab$Percent <- 100 *
+      tab$Shapley_R2 /
+      total_r2
+
+  } else {
 
     tab$Percent <- NA_real_
 
-    diagnostics <-
-
-      check_model_stability(
-
-        fit_subset_models(
-
-          model = model,
-
-          adjust_vars =
-            adjust_vars,
-
-          standardize =
-            standardize
-
-        )
-
-      )
-
-    out <- list(
-
-      partition_table =
-        tab,
-
-      diagnostics =
-        diagnostics,
-
-      total_partitioned_r2 =
-        total_r2,
-
-      method =
-        "Shapley decomposition",
-
-      adjust_vars =
-        adjust_vars,
-
-      interpretation =
-
-        paste0(
-
-          "Variance attribution was unstable because the total attributed variance was non-positive (",
-
-          round(total_r2, 6),
-
-          "). Interpret raw Shapley values with caution."
-
-        )
-
+    warning(
+      paste(
+        "Attribution diagnostics indicate that",
+        "percentage contributions require caution."
+      ),
+      call. = FALSE
     )
-
-    class(out) <-
-
-      "variance_partition"
-
-    return(out)
-
   }
 
-  # ------------------------------------------
-  # Normal case
-  # ------------------------------------------
+  # --------------------------------------------------------
+  # 6. Construct interpretation
+  # --------------------------------------------------------
 
-  tab$Percent <-
-
-    100 *
-    tab$Shapley_R2 /
-    total_r2
-
-  tab <-
-
-    tab[
-      order(
-        tab$Percent,
-        decreasing = TRUE
-      ),
-    ]
-
-  rownames(tab) <- NULL
-
-  fits <-
-
-    fit_subset_models(
-
-      model = model,
-
-      adjust_vars =
-        adjust_vars,
-
-      standardize =
-        standardize
-
-    )
-
-  diagnostics <-
-
-    check_model_stability(
-      fits
-    )
-
-  interpretation <-
+  interpretation <- if (percentages_interpretable) {
 
     paste0(
-
-      tab$Variable[1],
-
-      " contributed the largest share of explained variance (",
-
-      round(
-        tab$Percent[1],
-        1
-      ),
-
-      "%). "
-
+      "Conditional Shapley decomposition of ",
+      "Nakagawa marginal R2. ",
+      "The explanatory variables contributed ",
+      "an incremental marginal R2 of ",
+      round(incremental_r2, 4),
+      "."
     )
 
-  if(nrow(tab) >= 2) {
+  } else {
 
-    interpretation <-
-
-      paste0(
-
-        interpretation,
-
-        tab$Variable[2],
-
-        " contributed ",
-
-        round(
-          tab$Percent[2],
-          1
-        ),
-
-        "% of explained variance. "
-
-      )
-
+    paste(
+      "Attribution percentages were withheld",
+      "because numerical or variance diagnostics",
+      "require further evaluation."
+    )
   }
 
-  if(nrow(tab) >= 3) {
-
-    interpretation <-
-
-      paste0(
-
-        interpretation,
-
-        tab$Variable[3],
-
-        " contributed ",
-
-        round(
-          tab$Percent[3],
-          1
-        ),
-
-        "%."
-
-      )
-
-  }
+  # --------------------------------------------------------
+  # 7. Construct result
+  # --------------------------------------------------------
 
   out <- list(
-
-    partition_table =
-      tab,
-
-    diagnostics =
-      diagnostics,
-
-    total_partitioned_r2 =
-      total_r2,
-
-    method =
-      "Shapley decomposition",
-
-    adjust_vars =
-      adjust_vars,
-
-    interpretation =
-      interpretation
-
+    partition_table = tab,
+    diagnostics = diagnostics,
+    total_partitioned_r2 = total_r2,
+    method = "Conditional Shapley decomposition",
+    adjust_vars = adjust_vars,
+    interpretation = interpretation,
+    baseline_r2 = baseline_r2,
+    full_r2 = full_r2,
+    incremental_r2 = incremental_r2,
+    efficiency_error = efficiency_error
   )
 
-  class(out) <-
-
-    "variance_partition"
+  class(out) <- "variance_partition"
 
   out
-
 }

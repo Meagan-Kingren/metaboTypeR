@@ -1,14 +1,9 @@
-#' Build Mixed Model
-#'
-#' @param data Data frame.
-#' @param outcome Outcome variable.
-#' @param predictors Fixed effects.
-#' @param subject_var Random effect subject.
-#' @param day_var Random slope variable.
-#'
-#' @return lmer model.
-#'
-#' @export
+# ============================================================
+# build_model.R
+# metaboTypeR
+#
+# Construct longitudinal mixed-effects models.
+# ============================================================
 
 build_model <- function(
     data,
@@ -18,54 +13,103 @@ build_model <- function(
     day_var = "exp.day"
 ) {
 
-  fixed_effects <-
-    paste(
-      predictors,
-      collapse = " + "
+  # --------------------------------------------------------
+  # 1. Validate inputs
+  # --------------------------------------------------------
+
+  if (!is.data.frame(data)) {
+    stop(
+      "data must be a data.frame.",
+      call. = FALSE
     )
+  }
 
-  formula_string <-
+  if (!is.character(outcome) ||
+      length(outcome) != 1L ||
+      is.na(outcome) ||
+      !nzchar(outcome)) {
 
-    paste0(
+    stop(
+      "outcome must be a single non-empty string.",
+      call. = FALSE
+    )
+  }
 
+  if (!is.character(predictors) ||
+      length(predictors) == 0L ||
+      anyNA(predictors)) {
+
+    stop(
+      "predictors must be a non-empty character vector.",
+      call. = FALSE
+    )
+  }
+
+  required <- unique(
+    c(
       outcome,
-
-      " ~ ",
-
-      fixed_effects,
-
-      " + (1 + ",
-
-      day_var,
-
-      " | ",
-
+      predictors,
       subject_var,
-
-      ")"
-
+      day_var
     )
-
-  lme4::lmer(
-
-    stats::as.formula(
-      formula_string
-    ),
-
-    data = data,
-
-    control =
-      lme4::lmerControl(
-
-        optimizer = "bobyqa",
-
-        optCtrl =
-          list(
-            maxfun = 1e6
-          )
-
-      )
-
   )
 
+  missing <- setdiff(
+    required,
+    names(data)
+  )
+
+  if (length(missing) > 0L) {
+
+    stop(
+      paste(
+        "Missing model variables:",
+        paste(missing, collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+
+  # --------------------------------------------------------
+  # 2. Construct formula
+  # --------------------------------------------------------
+
+  fixed_effects <- paste(
+    unique(predictors),
+    collapse = " + "
+  )
+
+  formula_string <- paste0(
+    outcome,
+    " ~ ",
+    fixed_effects,
+    " + (1 + ",
+    day_var,
+    " | ",
+    subject_var,
+    ")"
+  )
+
+  model_formula <- stats::as.formula(
+    formula_string
+  )
+
+  # --------------------------------------------------------
+  # 3. Fit model
+  # --------------------------------------------------------
+
+  model <- lme4::lmer(
+    formula = model_formula,
+    data = data,
+    REML = TRUE,
+    control = lme4::lmerControl(
+      optimizer = "bobyqa",
+      optCtrl = list(
+        maxfun = 1000000
+      ),
+      calc.derivs = TRUE
+    )
+  )
+
+  model
 }

@@ -1,215 +1,160 @@
-#' Interpret Phenotype Attribution
-#'
-#' Generate human-readable interpretations
-#' of phenotype attribution analyses.
-#'
-#' @param phenotype A metabo_phenotype object.
-#'
-#' @return Character string containing an interpretation.
-#'
-#' @export
+# ============================================================
+# interpret_phenotype.R
+# metaboTypeR
+#
+# Interpret conditional Shapley attribution.
+# ============================================================
 
 interpret_phenotype <- function(
     phenotype
 ) {
 
-  vp <-
+  partition <- phenotype$variance_partition
 
-    phenotype$
-    variance_partition$
-    partition_table
+  tab <- partition$partition_table
 
-  type <-
+  type <- phenotype$analysis_type
 
-    phenotype$
-    analysis_type
+  stability <- phenotype$stability
 
-  stability <-
+  header <- switch(
+    type,
 
-    phenotype$
-    stability
+    driver =
+      "Driver Attribution Analysis. ",
 
-  header <-
+    mechanism =
+      "Mechanistic Attribution Analysis. ",
 
-    switch(
+    general =
+      "Phenotype Attribution Analysis. ",
 
-      type,
+    "Attribution Analysis. "
+  )
 
-      driver =
-        "Driver Attribution Analysis. ",
-
-      mechanism =
-        "Mechanistic Attribution Analysis. ",
-
-      general =
-        "Phenotype Attribution Analysis. "
-
-    )
+  # --------------------------------------------------------
+  # 1. Stability warning
+  # --------------------------------------------------------
 
   warning_text <- ""
 
-  if(
-    !is.null(stability)
-  ) {
+  if (!is.null(stability)) {
 
-    if(
-      stability$stability_level == "unstable"
-    ) {
+    if (stability$stability_level == "unstable") {
 
-      warning_text <-
+      warning_text <- paste(
+        "WARNING: Attribution diagnostics indicate",
+        "numerical instability."
+      )
 
-        paste0(
-
-          "Attribution Stability Warning: ",
-          "Variance attribution may be unstable due to ",
-          "negative Shapley values, singular models, ",
-          "or non-positive total attributed variance. "
-
-        )
-
-    }
-
-    if(
+    } else if (
       stability$stability_level == "caution"
     ) {
 
-      warning_text <-
-
-        paste0(
-
-          "Attribution Stability Warning: ",
-          "Minor instability indicators were detected. ",
-          "Interpret attribution results with caution. "
-
-        )
-
+      warning_text <- paste(
+        "CAUTION: Some attribution diagnostics",
+        "require further evaluation."
+      )
     }
-
   }
 
-  if(
-    nrow(vp) == 1
+  # --------------------------------------------------------
+  # 2. Check percentage availability
+  # --------------------------------------------------------
+
+  if (
+    nrow(tab) == 0L ||
+    !("Percent" %in% names(tab)) ||
+    all(is.na(tab$Percent))
   ) {
 
     return(
-
-      paste0(
-
+      paste(
         header,
-
         warning_text,
-
-        vp$Variable[1],
-
-        " explained 100% of the attributed variance because it was the only explanatory variable provided."
-
+        "Attribution percentages are unavailable.",
+        "Inspect the variance partition and",
+        "numerical diagnostics."
       )
-
     )
-
   }
 
-  if(
-    all(
-      is.na(
-        vp$Percent
+  # --------------------------------------------------------
+  # 3. Order contributions
+  # --------------------------------------------------------
+
+  tab <- tab[
+    order(
+      tab$Percent,
+      decreasing = TRUE,
+      na.last = TRUE
+    ),
+    ,
+    drop = FALSE
+  ]
+
+  # --------------------------------------------------------
+  # 4. Describe contributions
+  # --------------------------------------------------------
+
+  descriptions <- vapply(
+    seq_len(nrow(tab)),
+    function(i) {
+
+      paste0(
+        tab$Variable[i],
+        ": ",
+        round(tab$Percent[i], 1),
+        "%"
       )
-    )
+    },
+    character(1)
+  )
+
+  contribution_text <- paste(
+    descriptions,
+    collapse = "; "
+  )
+
+  # --------------------------------------------------------
+  # 5. Describe R2 decomposition
+  # --------------------------------------------------------
+
+  incremental_r2 <- partition$incremental_r2
+
+  r2_text <- if (
+    is.numeric(incremental_r2) &&
+    length(incremental_r2) == 1L &&
+    is.finite(incremental_r2)
   ) {
 
-    return(
-
-      paste0(
-
-        header,
-
-        warning_text,
-
-        "Variance attribution percentages could not be calculated because total attributed variance was non-positive. Inspect raw Shapley values and diagnostics before drawing biological conclusions."
-
-      )
-
+    paste0(
+      "The explanatory variables collectively ",
+      "contributed an incremental marginal R2 of ",
+      round(incremental_r2, 4),
+      " relative to the adjustment-only model. "
     )
 
+  } else {
+
+    ""
   }
 
-  top_var <-
+  # --------------------------------------------------------
+  # 6. Construct interpretation
+  # --------------------------------------------------------
 
-    vp$Variable[1]
-
-  top_pct <-
-
-    round(
-      vp$Percent[1],
-      1
-    )
-
-  second_var <-
-
-    vp$Variable[2]
-
-  second_pct <-
-
-    round(
-      vp$Percent[2],
-      1
-    )
-
-  txt <- paste0(
-
+  paste0(
     header,
-
-    warning_text,
-
-    top_var,
-
-    " explained the largest proportion of phenotype variance (",
-
-    top_pct,
-
-    "%), followed by ",
-
-    second_var,
-
-    " (",
-
-    second_pct,
-
-    "%). "
-
+    if (nzchar(warning_text)) {
+      paste0(warning_text, " ")
+    } else {
+      ""
+    },
+    r2_text,
+    "Shares of incremental marginal R2: ",
+    contribution_text,
+    ". These are model-based statistical ",
+    "attributions, not causal effects."
   )
-
-  if(
-    nrow(vp) >= 3
-  ) {
-
-    txt <- paste0(
-
-      txt,
-
-      vp$Variable[3],
-
-      " explained ",
-
-      round(
-        vp$Percent[3],
-        1
-      ),
-
-      "% of phenotype variance. "
-
-    )
-
-  }
-
-  txt <- paste0(
-
-    txt,
-
-    "Variance attribution was estimated using Shapley decomposition."
-
-  )
-
-  txt
-
 }
