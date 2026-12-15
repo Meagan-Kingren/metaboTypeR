@@ -168,6 +168,27 @@ Activity
 
 ------------------------------------------------------------------------
 
+## Interactive App
+
+To attribute a phenotype to its drivers without writing code, launch the app:
+
+```r
+library(metaboTypeR)
+launch_metaboTypeR()
+```
+
+1. **Data**: upload processed, QC'd data with one row per animal per time bin
+   (.csv, .tsv or .rds), or try the simulated demo dataset.
+2. **Model**: choose the outcome, then sort variables into *Adjust for*
+   (for example sex and day), *Experimental drivers* (for example injury and
+   housing temperature) and *Physiological mechanisms* (for example food
+   intake, body mass and activity).
+3. **Results**: see how much variance the drivers add, how much the mechanisms
+   add beyond the drivers, which variables account for each gain, and the
+   stability diagnostics. Download tables and the full analysis object.
+
+The same workflow is available from code with `mt_run_driver_workflow()`.
+
 ## Core Functions
 
 ### Data Processing

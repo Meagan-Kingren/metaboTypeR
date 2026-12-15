@@ -1,0 +1,387 @@
+# ============================================================
+# app_server.R
+# metaboTypeR
+#
+# Server logic for the phenotype-driver Shiny app.
+# ============================================================
+
+app_server <- function(input, output, session) {
+
+  # ----------------------------------------------------------
+  # 1. Data
+  # ----------------------------------------------------------
+
+  demo_data <- mt_example_attribution_data()
+
+  raw_data <- shiny::reactive({
+    if (identical(input$source, "upload")) {
+      shiny::req(input$file)
+      app_read_upload(input$file$datapath, input$file$name)
+    } else {
+      demo_data
+    }
+  })
+
+  # Errors while reading are shown instead of crashing.
+  data_ok <- shiny::reactive({
+    tryCatch(
+      list(data = raw_data(), error = NULL),
+      error = function(e) {
+        if (inherits(e, "shiny.silent.error")) stop(e)
+        list(data = NULL, error = conditionMessage(e))
+      }
+    )
+  })
+
+  current_data <- shiny::reactive({
+    res <- data_ok()
+    shiny::req(res$data)
+    res$data
+  })
+
+  output$data_status <- shiny::renderUI({
+    if (identical(input$source, "upload") && is.null(input$file)) {
+      return(shiny::div(class = "alert alert-info",
+                        "Choose a file to upload."))
+    }
+    res <- data_ok()
+    if (!is.null(res$error)) {
+      return(shiny::div(class = "alert alert-danger",
+                        shiny::strong("Could not read the file: "),
+                        res$error))
+    }
+    if (identical(input$source, "demo")) {
+      shiny::div(
+        class = "alert alert-secondary",
+        "Simulated data: 24 mice, 5 days, hourly. Two experimental",
+        "factors (injury, housing temperature) and three",
+        "physiological variables. Values are made up for the demo."
+      )
+    }
+  })
+
+  # Update column choices whenever a new dataset arrives.
+  shiny::observeEvent(current_data(), {
+
+    d <- current_data()
+    cols <- names(d)
+    numeric_cols <- cols[vapply(d, is.numeric, logical(1))]
+    is_demo <- identical(input$source, "demo")
+
+    subject <- app_guess_column(cols, c("subject.id", "subject",
+                                        "Animal", "animal", "ID"))
+    day <- app_guess_column(cols, c("exp.day", "day", "Day"))
+    hour <- app_guess_column(cols, c("exp.hour", "hour", "Hour"))
+    group <- app_guess_column(cols, c("group", "Group"))
+
+    shiny::updateSelectInput(session, "subject_var",
+                             choices = cols, selected = subject)
+    shiny::updateSelectInput(session, "day_var",
+                             choices = numeric_cols, selected = day)
+    shiny::updateSelectInput(session, "time_var",
+                             choices = numeric_cols, selected = hour)
+    shiny::updateSelectInput(session, "group_var",
+                             choices = cols, selected = group)
+
+    outcome <- if (is_demo) "kcal_hr" else app_guess_column(
+      numeric_cols, c("kcal_hr_M", "kcal_hr", "EE", "Avg_EE", "TEE"))
+
+    shiny::updateSelectInput(session, "outcome",
+                             choices = numeric_cols, selected = outcome)
+
+    sex_col <- app_guess_column(cols, c("sex", "Sex", "SEX"))
+    adjustment <- unique(c(sex_col[nzchar(sex_col)],
+                           day[nzchar(day)]))
+
+    drivers <- intersect(
+      c("injury", "housing_temp", "treatment", "genotype", "diet"),
+      cols
+    )
+
+    mechanisms <- if (is_demo) {
+      c("Food_g", "Activity_m", "BodyMass_g")
+    } else {
+      intersect(c("Food_QC", "BodyMass_QC", "PedMeters_QC"), cols)
+    }
+
+    shiny::updateSelectizeInput(session, "adjustment",
+                                choices = cols, selected = adjustment)
+    shiny::updateSelectizeInput(session, "drivers",
+                                choices = cols, selected = drivers)
+    shiny::updateSelectizeInput(session, "mechanisms",
+                                choices = cols, selected = mechanisms)
+  })
+
+  output$n_rows <- shiny::renderText({
+    format(nrow(current_data()), big.mark = ",")
+  })
+
+  output$n_subjects <- shiny::renderText({
+    shiny::req(input$subject_var %in% names(current_data()))
+    length(unique(current_data()[[input$subject_var]]))
+  })
+
+  output$n_days <- shiny::renderText({
+    shiny::req(input$day_var %in% names(current_data()))
+    length(unique(stats::na.omit(current_data()[[input$day_var]])))
+  })
+
+  output$column_table <- shiny::renderTable({
+    tab <- app_column_summary(current_data())
+    names(tab) <- c("Column", "Type", "% missing", "Distinct values")
+    tab
+  }, striped = TRUE, spacing = "s")
+
+  output$preview <- shiny::renderTable({
+    utils::head(current_data(), 6)
+  }, striped = TRUE, spacing = "xs")
+
+  # ----------------------------------------------------------
+  # 2. Model specification
+  # ----------------------------------------------------------
+
+  spec <- shiny::reactive({
+    list(
+      outcome = input$outcome %||% "",
+      subject_var = input$subject_var %||% "",
+      group_var = input$group_var %||% "",
+      day_var = input$day_var %||% "",
+      time_var = input$time_var %||% "",
+      adjustment = as.character(input$adjustment),
+      drivers = as.character(input$drivers),
+      mechanisms = as.character(input$mechanisms),
+      include_general = isTRUE(input$include_general)
+    )
+  })
+
+  spec_problems <- shiny::reactive({
+    app_check_spec(current_data(), spec())
+  })
+
+  output$spec_messages <- shiny::renderUI({
+    problems <- spec_problems()
+    if (length(problems) == 0L) {
+      return(NULL)
+    }
+    shiny::div(
+      class = "alert alert-warning",
+      shiny::tags$ul(
+        class = "mb-0",
+        lapply(problems, shiny::tags$li)
+      )
+    )
+  })
+
+  output$run_size <- shiny::renderUI({
+    s <- spec()
+    shiny::req(length(spec_problems()) == 0L)
+    n_models <- (if (length(s$drivers)) 2^length(s$drivers) else 0) +
+      (if (length(s$mechanisms)) 2^length(s$mechanisms) else 0) +
+      (if (s$include_general && length(s$drivers) &&
+           length(s$mechanisms)) {
+        2^(length(s$drivers) + length(s$mechanisms))
+      } else 0)
+    used <- nrow(app_common_rows(current_data(), s))
+    shiny::div(
+      class = "alert alert-light mb-0",
+      shiny::strong("This run: "),
+      paste0(
+        format(used, big.mark = ","), " complete rows (",
+        format(nrow(current_data()) - used, big.mark = ","),
+        " dropped for missing values), ", n_models, " mixed models."
+      )
+    )
+  })
+
+  # ----------------------------------------------------------
+  # 3. Run
+  # ----------------------------------------------------------
+
+  result <- shiny::reactiveVal(NULL)
+  run_error <- shiny::reactiveVal(NULL)
+
+  shiny::observeEvent(input$run, {
+
+    if (length(spec_problems()) > 0L) {
+      shiny::showNotification(
+        "Fix the highlighted problems before running.",
+        type = "warning"
+      )
+      return()
+    }
+
+    run_error(NULL)
+
+    out <- shiny::withProgress(
+      message = "Fitting models",
+      value = 0,
+      {
+        s <- spec()
+        n_steps <- (length(s$drivers) > 0) + (length(s$mechanisms) > 0) +
+          (s$include_general && length(s$drivers) > 0 &&
+             length(s$mechanisms) > 0)
+        tryCatch(
+          mt_run_driver_workflow(
+            current_data(), spec(),
+            progress = function(msg) {
+              shiny::incProgress(1 / (n_steps + 1), detail = msg)
+            }
+          ),
+          error = function(e) {
+            run_error(conditionMessage(e))
+            NULL
+          }
+        )
+      }
+    )
+
+    result(out)
+    bslib::nav_select("nav", "results", session = session)
+  })
+
+  # ----------------------------------------------------------
+  # 4. Results
+  # ----------------------------------------------------------
+
+  output$results_body <- shiny::renderUI({
+
+    if (!is.null(run_error())) {
+      return(shiny::div(
+        class = "alert alert-danger mt-3",
+        shiny::strong("The analysis stopped with an error: "),
+        run_error()
+      ))
+    }
+
+    r <- result()
+
+    if (is.null(r)) {
+      return(shiny::div(
+        class = "alert alert-info mt-3",
+        "Set up the model on the Model tab and press Run attribution."
+      ))
+    }
+
+    att <- r$analysis$attribution
+
+    partition_card <- function(nm, title, subtitle) {
+      if (is.null(att[[nm]])) return(NULL)
+      n_vars <- length(att[[nm]]$explanatory_covariates)
+      bslib::card(
+        bslib::card_header(title),
+        shiny::p(class = "text-muted small mb-1", subtitle),
+        shiny::plotOutput(paste0("plot_", nm),
+                          height = paste0(90 + 55 * n_vars, "px"))
+      )
+    }
+
+    all_warnings <- unlist(r$warnings, use.names = FALSE)
+
+    shiny::tagList(
+      bslib::card(
+        class = "mt-3",
+        bslib::card_header("Summary"),
+        shiny::tags$ul(lapply(app_headline(r), shiny::tags$li)),
+        shiny::p(
+          class = "text-muted small mb-0",
+          format(r$n_obs, big.mark = ","), " observations from ",
+          r$n_subjects, " animals; ",
+          format(r$n_dropped, big.mark = ","),
+          " rows dropped for missing values."
+        )
+      ),
+      bslib::layout_columns(
+        col_widths = c(5, 7),
+        bslib::card(
+          bslib::card_header("Variance explained, step by step"),
+          shiny::plotOutput("plot_ladder", height = "360px")
+        ),
+        shiny::div(
+          partition_card(
+            "driver", "Which drivers matter",
+            "Split of the drivers' gain in R\u00b2."
+          ),
+          partition_card(
+            "mechanism", "Which mechanisms matter",
+            "Split of the mechanisms' gain, after adjusting for drivers."
+          )
+        )
+      ),
+      partition_card(
+        "general", "All variables together",
+        "Drivers and mechanisms competing for the same variance."
+      ),
+      bslib::card(
+        bslib::card_header("Diagnostics"),
+        shiny::div(style = "overflow-x: auto;",
+                   shiny::tableOutput("summary_table")),
+        if (length(all_warnings) > 0L) {
+          shiny::div(
+            class = "alert alert-warning small",
+            shiny::strong("Model warnings: "),
+            paste0(length(all_warnings), " warning(s), ",
+                   length(unique(all_warnings)), " distinct: "),
+            shiny::tags$ul(lapply(unique(all_warnings), shiny::tags$li))
+          )
+        }
+      ),
+      bslib::card(
+        bslib::card_header("Download"),
+        shiny::div(
+          class = "d-flex gap-2 flex-wrap",
+          shiny::downloadButton("dl_partitions", "Attribution table (.csv)"),
+          shiny::downloadButton("dl_summary", "Model summary (.csv)"),
+          shiny::downloadButton("dl_analysis",
+                                "Full analysis object (.rds)")
+        )
+      )
+    )
+  })
+
+  output$plot_ladder <- shiny::renderPlot({
+    shiny::req(result())
+    app_plot_ladder(result())
+  }, res = 96)
+
+  for (nm in c("driver", "mechanism", "general")) {
+    local({
+      this <- nm
+      output[[paste0("plot_", this)]] <- shiny::renderPlot({
+        shiny::req(result())
+        app_plot_partition(result(), this)
+      }, res = 96)
+    })
+  }
+
+  output$summary_table <- shiny::renderTable({
+    shiny::req(result())
+    tab <- app_summary_table(result())
+    tab$Seconds <- round(tab$Seconds, 1)
+    tab
+  }, digits = 4, striped = TRUE, spacing = "s")
+
+  output$dl_partitions <- shiny::downloadHandler(
+    filename = function() "metaboTypeR_attribution.csv",
+    content = function(file) {
+      utils::write.csv(app_partitions(result()), file, row.names = FALSE)
+    }
+  )
+
+  output$dl_summary <- shiny::downloadHandler(
+    filename = function() "metaboTypeR_model_summary.csv",
+    content = function(file) {
+      utils::write.csv(app_summary_table(result()), file,
+                       row.names = FALSE)
+    }
+  )
+
+  output$dl_analysis <- shiny::downloadHandler(
+    filename = function() "metaboTypeR_analysis.rds",
+    content = function(file) {
+      saveRDS(result()$analysis, file)
+    }
+  )
+}
+
+
+`%||%` <- function(x, y) if (is.null(x)) y else x

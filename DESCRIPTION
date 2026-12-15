@@ -35,7 +35,11 @@ Imports:
     tibble,
     lmerTest,
     stats,
-    tidyselect
+    tidyselect,
+    shiny (>= 1.7.0),
+    bslib (>= 0.5.0),
+    tools,
+    utils
 Suggests:
     testthat (>= 3.0.0),
     rmarkdown
