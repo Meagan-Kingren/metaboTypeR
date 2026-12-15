@@ -1,246 +1,302 @@
-# Tests for mt_add_attribution()
+# ============================================================
+# test-mt_add_attribution.R
+# metaboTypeR
+#
+# Public API integration tests.
+#
+# Does not depend on sham_example.
+# ============================================================
 
-test_that(
+
+# ------------------------------------------------------------
+# 1. Invalid analysis objects
+# ------------------------------------------------------------
+
+testthat::test_that(
   "mt_add_attribution rejects invalid analysis objects",
   {
 
-    expect_error(
-
-      mt_add_attribution(
+    testthat::expect_error(
+      metaboTypeR::mt_add_attribution(
         analysis = list(),
         outcome = "kcal_hr_M",
         explanatory_covariates = "housing_temp"
       ),
-
       "metabo_analysis"
-
     )
 
   }
 )
 
-test_that(
+
+# ------------------------------------------------------------
+# 2. Missing variables
+# ------------------------------------------------------------
+
+testthat::test_that(
   "mt_add_attribution rejects missing variables",
   {
 
-    data(sham_example)
+    test_data <- make_attribution_test_data()
 
-    analysis <- mt_analysis(
-      sham_example
+    analysis <- metaboTypeR::mt_analysis(
+      test_data
     )
 
-    expect_error(
-
-      mt_add_attribution(
+    testthat::expect_error(
+      metaboTypeR::mt_add_attribution(
         analysis = analysis,
         outcome = "kcal_hr_M",
-        explanatory_covariates = "Missing_Variable"
+        explanatory_covariates =
+          "Missing_Variable"
       ),
-
       "Missing attribution columns"
-
     )
 
   }
 )
 
-test_that(
+
+# ------------------------------------------------------------
+# 3. Overlapping covariates
+# ------------------------------------------------------------
+
+testthat::test_that(
   "mt_add_attribution rejects overlapping covariates",
   {
 
-    data(sham_example)
+    test_data <- make_attribution_test_data()
 
-    analysis <- mt_analysis(
-      sham_example
+    analysis <- metaboTypeR::mt_analysis(
+      test_data
     )
 
-    expect_error(
-
-      mt_add_attribution(
+    testthat::expect_error(
+      metaboTypeR::mt_add_attribution(
         analysis = analysis,
         outcome = "kcal_hr_M",
-        adjustment_covariates = "housing_temp",
-        explanatory_covariates = "housing_temp"
+        adjustment_covariates =
+          "housing_temp",
+        explanatory_covariates =
+          "housing_temp"
       ),
-
       "both adjustment and explanatory"
-
     )
 
   }
 )
 
-test_that(
+
+# ------------------------------------------------------------
+# 4. Driver attribution storage
+# ------------------------------------------------------------
+
+testthat::test_that(
   "mt_add_attribution stores driver results",
   {
 
-    data(sham_example)
+    test_data <- make_attribution_test_data()
 
-    analysis <- mt_analysis(
-      sham_example
+    analysis <- metaboTypeR::mt_analysis(
+      test_data
     )
 
-    analysis <- suppressWarnings(
-
-      mt_add_attribution(
-        analysis = analysis,
-        outcome = "kcal_hr_M",
-        analysis_type = "driver",
-        adjustment_covariates = c(
-          "sex",
-          "exp.day"
-        ),
-        explanatory_covariates = "housing_temp"
-      )
-
+    analysis <- metaboTypeR::mt_add_attribution(
+      analysis = analysis,
+      outcome = "kcal_hr_M",
+      analysis_type = "driver",
+      adjustment_covariates = c(
+        "sex",
+        "exp.day"
+      ),
+      explanatory_covariates =
+        "housing_temp"
     )
 
-    expect_true(
+    testthat::expect_true(
       "kcal_hr_M__driver" %in%
         names(analysis$attribution)
     )
 
-    result <- analysis$attribution$kcal_hr_M__driver
+    result <- analysis$attribution$
+      kcal_hr_M__driver
 
-    expect_true(
-      is.list(result$stability)
-    )
-
-    expect_true(
-      result$stability$stability_level %in%
-        c("stable", "caution", "unstable")
-    )
-
-    expect_equal(
+    testthat::expect_identical(
       result$analysis_type,
       "driver"
     )
 
+    testthat::expect_true(
+      is.list(result$stability)
+    )
+
+    testthat::expect_true(
+      result$stability$stability_level %in%
+        c("stable", "caution", "unstable")
+    )
+
+    testthat::expect_setequal(
+      result$variance_partition$
+        partition_table$Variable,
+      "housing_temp"
+    )
+
+    testthat::expect_equal(
+      nrow(result$variance_partition$diagnostics),
+      2L
+    )
+
   }
 )
 
-test_that(
+
+# ------------------------------------------------------------
+# 5. Mechanistic attribution storage
+# ------------------------------------------------------------
+
+testthat::test_that(
   "mt_add_attribution stores mechanism results",
   {
 
-    data(sham_example)
+    test_data <- make_attribution_test_data()
 
-    analysis <- mt_analysis(
-      sham_example
+    analysis <- metaboTypeR::mt_analysis(
+      test_data
     )
 
-    analysis <- suppressWarnings(
-
-      mt_add_attribution(
-        analysis = analysis,
-        outcome = "kcal_hr_M",
-        analysis_type = "mechanism",
-        adjustment_covariates = c(
-          "sex",
-          "exp.day",
-          "housing_temp"
-        ),
-        explanatory_covariates = c(
-          "FoodInA_QC",
-          "BodyMass_Mnz_QC",
-          "PedMeters_QC"
-        )
+    analysis <- metaboTypeR::mt_add_attribution(
+      analysis = analysis,
+      outcome = "kcal_hr_M",
+      analysis_type = "mechanism",
+      adjustment_covariates = c(
+        "sex",
+        "exp.day",
+        "housing_temp"
+      ),
+      explanatory_covariates = c(
+        "Food_QC",
+        "BodyMass_QC"
       )
-
     )
 
-    expect_true(
+    testthat::expect_true(
       "kcal_hr_M__mechanism" %in%
         names(analysis$attribution)
     )
 
-    result <- analysis$attribution$kcal_hr_M__mechanism
+    result <- analysis$attribution$
+      kcal_hr_M__mechanism
 
-    expect_true(
-      is.list(result$stability)
-    )
-
-    expect_equal(
+    testthat::expect_identical(
       result$analysis_type,
       "mechanism"
     )
 
+    testthat::expect_identical(
+      result$variance_partition$adjust_vars,
+      c(
+        "sex",
+        "exp.day",
+        "housing_temp"
+      )
+    )
+
+    testthat::expect_setequal(
+      result$variance_partition$
+        partition_table$Variable,
+      c(
+        "Food_QC",
+        "BodyMass_QC"
+      )
+    )
+
+    testthat::expect_equal(
+      nrow(result$variance_partition$diagnostics),
+      4L
+    )
+
+    testthat::expect_true(
+      is.list(result$stability)
+    )
+
   }
 )
 
-test_that(
+
+# ------------------------------------------------------------
+# 6. Accidental overwriting
+# ------------------------------------------------------------
+
+testthat::test_that(
   "mt_add_attribution prevents accidental overwriting",
   {
 
-    data(sham_example)
+    test_data <- make_attribution_test_data()
 
-    analysis <- mt_analysis(
-      sham_example
+    analysis <- metaboTypeR::mt_analysis(
+      test_data
     )
 
-    analysis <- suppressWarnings(
-
-      mt_add_attribution(
-        analysis = analysis,
-        outcome = "kcal_hr_M",
-        analysis_type = "driver",
-        adjustment_covariates = c(
-          "sex",
-          "exp.day"
-        ),
-        explanatory_covariates = "housing_temp"
-      )
-
-    )
-
-    expect_error(
-
-      mt_add_attribution(
-        analysis = analysis,
-        outcome = "kcal_hr_M",
-        analysis_type = "driver",
-        adjustment_covariates = c(
-          "sex",
-          "exp.day"
-        ),
-        explanatory_covariates = "housing_temp"
+    analysis <- metaboTypeR::mt_add_attribution(
+      analysis = analysis,
+      outcome = "kcal_hr_M",
+      analysis_type = "driver",
+      adjustment_covariates = c(
+        "sex",
+        "exp.day"
       ),
+      explanatory_covariates =
+        "housing_temp"
+    )
 
+    testthat::expect_error(
+      metaboTypeR::mt_add_attribution(
+        analysis = analysis,
+        outcome = "kcal_hr_M",
+        analysis_type = "driver",
+        adjustment_covariates = c(
+          "sex",
+          "exp.day"
+        ),
+        explanatory_covariates =
+          "housing_temp"
+      ),
       "already exists"
-
     )
 
   }
 )
 
-test_that(
+
+# ------------------------------------------------------------
+# 7. Preserve original data
+# ------------------------------------------------------------
+
+testthat::test_that(
   "mt_add_attribution preserves original analysis data",
   {
 
-    data(sham_example)
+    test_data <- make_attribution_test_data()
 
-    analysis <- mt_analysis(
-      sham_example
+    analysis <- metaboTypeR::mt_analysis(
+      test_data
     )
 
     original_data <- analysis$data
 
-    analysis <- suppressWarnings(
-
-      mt_add_attribution(
-        analysis = analysis,
-        outcome = "kcal_hr_M",
-        analysis_type = "driver",
-        adjustment_covariates = c(
-          "sex",
-          "exp.day"
-        ),
-        explanatory_covariates = "housing_temp"
-      )
-
+    analysis <- metaboTypeR::mt_add_attribution(
+      analysis = analysis,
+      outcome = "kcal_hr_M",
+      analysis_type = "driver",
+      adjustment_covariates = c(
+        "sex",
+        "exp.day"
+      ),
+      explanatory_covariates =
+        "housing_temp"
     )
 
-    expect_identical(
+    testthat::expect_identical(
       analysis$data,
       original_data
     )

@@ -1,213 +1,158 @@
+# ============================================================
+# test-explain_phenotype.R
+# metaboTypeR
+#
 # Tests for explain_phenotype()
+#
+# Uses deterministic longitudinal test data.
+# Does not depend on sham_example.
+# ============================================================
 
-data(sham_example)
-
-test_data <- sham_example
-
-test_that(
-  "explain_phenotype returns correct object class",
+testthat::test_that(
+  "explain_phenotype returns a valid attribution result",
   {
 
-    pheno <- suppressWarnings(
+    # ----------------------------------------------------
+    # 1. Generate test data
+    # ----------------------------------------------------
 
-      explain_phenotype(
+    test_data <- make_attribution_test_data(
+      n_subjects = 40L,
+      n_days = 10L,
+      seed = 20261215L
+    )
 
+    # ----------------------------------------------------
+    # 2. Run phenotype attribution
+    # ----------------------------------------------------
+
+    pheno <- metaboTypeR::explain_phenotype(
       data = test_data,
-
       outcome = "kcal_hr_M",
-
       adjustment_covariates = c(
         "sex",
         "exp.day"
       ),
-
       explanatory_covariates = c(
         "housing_temp",
-        "FoodInA_QC",
-        "BodyMass_Mnz_QC",
-        "PedMeters_QC"
-      )
-
+        "Food_QC",
+        "BodyMass_QC"
+      ),
+      analysis_type = "general",
+      subject_var = "subject.id",
+      day_var = "exp.day"
     )
-    )
 
-    expect_s3_class(
+    # ----------------------------------------------------
+    # 3. Verify result class
+    # ----------------------------------------------------
+
+    testthat::expect_s3_class(
       pheno,
       "metabo_phenotype"
     )
 
-  }
+    # ----------------------------------------------------
+    # 4. Verify expected components
+    # ----------------------------------------------------
 
-)
+    testthat::expect_true(
+      all(
+        c(
+          "model",
+          "variance_partition",
+          "stability",
+          "interpretation",
+          "analysis_type",
+          "adjustment_covariates",
+          "explanatory_covariates"
+        ) %in% names(pheno)
+      )
+    )
 
-test_that(
-  "explain_phenotype contains expected elements",
-  {
+    # ----------------------------------------------------
+    # 5. Verify explanatory variables
+    # ----------------------------------------------------
 
-    pheno <- suppressWarnings(
-      explain_phenotype(
+    expected_variables <- c(
+      "housing_temp",
+      "Food_QC",
+      "BodyMass_QC"
+    )
 
-      data = test_data,
+    actual_variables <-
+      pheno$variance_partition$
+      partition_table$Variable
 
-      outcome = "kcal_hr_M",
+    testthat::expect_setequal(
+      actual_variables,
+      expected_variables
+    )
 
-      adjustment_covariates = c(
-        "sex",
-        "exp.day"
+    # ----------------------------------------------------
+    # 6. Verify adjustment variables
+    # ----------------------------------------------------
+
+    testthat::expect_identical(
+      pheno$variance_partition$adjust_vars,
+      c("sex", "exp.day")
+    )
+
+    # ----------------------------------------------------
+    # 7. Verify subset count
+    # ----------------------------------------------------
+
+    testthat::expect_equal(
+      nrow(
+        pheno$variance_partition$diagnostics
       ),
-
-      explanatory_covariates = c(
-        "housing_temp",
-        "FoodInA_QC",
-        "BodyMass_Mnz_QC",
-        "PedMeters_QC"
-      )
-
-    )
+      8L
     )
 
-    expect_true(
-      "variance_partition" %in%
-        names(pheno)
+    # ----------------------------------------------------
+    # 8. Verify stability structure
+    # ----------------------------------------------------
+
+    testthat::expect_type(
+      pheno$stability,
+      "list"
     )
 
-    expect_true(
-      "interpretation" %in%
-        names(pheno)
+    testthat::expect_true(
+      pheno$stability$stability_level %in%
+        c("stable", "caution", "unstable")
     )
 
-    expect_true(
-      "stability" %in%
-        names(pheno)
-    )
+    # ----------------------------------------------------
+    # 9. Verify interpretation
+    # ----------------------------------------------------
 
-  }
-
-)
-
-
-test_that(
-  "variance partition contains explanatory variables",
-  {
-
-    pheno <- suppressWarnings(
-      explain_phenotype(
-
-      data = test_data,
-
-      outcome = "kcal_hr_M",
-
-      adjustment_covariates = c(
-        "sex",
-        "exp.day"
-      ),
-
-      explanatory_covariates = c(
-        "housing_temp",
-        "FoodInA_QC",
-        "BodyMass_Mnz_QC",
-        "PedMeters_QC"
-      )
-
-    )
-    )
-
-    vars <-
-
-      pheno$
-      variance_partition$
-      partition_table$
-      Variable
-
-    expect_true(
-      "housing_temp" %in% vars
-    )
-
-  }
-
-)
-
-test_that(
-  "stability object exists",
-  {
-
-    pheno <- suppressWarnings(
-      explain_phenotype(
-
-      data = test_data,
-
-      outcome = "kcal_hr_M",
-
-      adjustment_covariates = c(
-        "sex",
-        "exp.day"
-      ),
-
-      explanatory_covariates = c(
-        "housing_temp",
-        "FoodInA_QC",
-        "BodyMass_Mnz_QC",
-        "PedMeters_QC"
-      )
-
-    )
-    )
-
-    expect_true(
-      is.list(
-        pheno$stability
-      )
-    )
-
-    expect_true(
-      "stability_level" %in%
-        names(
-          pheno$stability
-        )
-    )
-
-  }
-
-)
-
-test_that(
-  "interpretation is generated",
-  {
-
-    pheno <- suppressWarnings(
-      explain_phenotype(
-
-      data = test_data,
-
-      outcome = "kcal_hr_M",
-
-      adjustment_covariates = c(
-        "sex",
-        "exp.day"
-      ),
-
-      explanatory_covariates = c(
-        "housing_temp",
-        "FoodInA_QC",
-        "BodyMass_Mnz_QC",
-        "PedMeters_QC"
-      )
-
-    )
-    )
-
-    expect_type(
+    testthat::expect_type(
       pheno$interpretation,
       "character"
     )
 
-    expect_gt(
-      nchar(
-        pheno$interpretation
-      ),
+    testthat::expect_gt(
+      nchar(pheno$interpretation),
       0
     )
 
-  }
+    testthat::expect_match(
+      pheno$interpretation,
+      "incremental marginal R2"
+    )
 
+    # ----------------------------------------------------
+    # 10. Verify Shapley efficiency
+    # ----------------------------------------------------
+
+    vp <- pheno$variance_partition
+
+    testthat::expect_equal(
+      sum(vp$partition_table$Shapley_R2),
+      vp$incremental_r2,
+      tolerance = 1e-6
+    )
+
+  }
 )
