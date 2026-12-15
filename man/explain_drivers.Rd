@@ -2,7 +2,7 @@
 % Please edit documentation in R/explain_drivers.R
 \name{explain_drivers}
 \alias{explain_drivers}
-\title{Explain Drivers}
+\title{Explain experimental-driver contributions to a phenotype}
 \usage{
 explain_drivers(
   data,
@@ -14,18 +14,56 @@ explain_drivers(
 )
 }
 \arguments{
-\item{data}{Data frame containing phenotype data.}
+\item{data}{A data frame containing the outcome, adjustment covariates,
+driver variables, subject identifier, and experimental-day variable.}
 
-\item{outcome}{Outcome variable.}
+\item{outcome}{A single character string naming the numeric outcome.}
 
-\item{adjustment_covariates}{Variables retained in all models.}
+\item{adjustment_covariates}{A character vector naming variables that
+should be included in every subset model but excluded from attribution.}
 
-\item{driver_variables}{Driver variables evaluated for attribution.}
+\item{driver_variables}{A nonempty character vector naming experimental
+driver variables that should receive Shapley contributions.}
 
-\item{subject_var}{Subject identifier column.}
+\item{subject_var}{A single character string naming the subject identifier.
+Defaults to \code{"subject.id"}.}
 
-\item{day_var}{Time variable column.}
+\item{day_var}{A single character string naming the experimental-day
+variable. Defaults to \code{"exp.day"}.}
+}
+\value{
+An object of class \code{metabo_phenotype} containing the fitted model,
+conditional Shapley variance partition, numerical stability diagnostics,
+and generated interpretation.
 }
 \description{
-Driver attribution analysis.
+Fits a longitudinal mixed-effects model and performs conditional Shapley
+decomposition for designated experimental-driver variables. Variables
+supplied through \code{adjustment_covariates} are included in every subset
+model but do not receive Shapley contributions.
+}
+\details{
+Driver attribution partitions incremental Nakagawa marginal R2 among the
+supplied \code{driver_variables}, conditional on the variables supplied through
+\code{adjustment_covariates}.
+
+The resulting percentages are shares of incremental marginal R2, not
+percentages of total observed phenotype variance and not causal effects.
+}
+\examples{
+\dontrun{
+result <- explain_drivers(
+  data = analysis_data,
+  outcome = "kcal_hr_M",
+  adjustment_covariates = c(
+    "sex",
+    "exp.day"
+  ),
+  driver_variables = c(
+    "injury",
+    "housing_temp"
+  )
+)
+}
+
 }

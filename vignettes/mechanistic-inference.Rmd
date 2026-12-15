@@ -11,7 +11,9 @@ vignette: >
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>"
+  comment = "#>",
+  fig.width = 8,
+  fig.height = 5
 )
 
 library(metaboTypeR)
@@ -19,536 +21,685 @@ library(metaboTypeR)
 
 # Overview
 
-Metabolic phenotypes often arise from multiple interacting physiological processes. Changes in energy expenditure may be associated with body mass, food intake, physical activity, environmental conditions, or combinations of these factors.
+Metabolic phenotypes often reflect multiple associated physiological
+processes. Variation in energy expenditure may be associated with
+environmental conditions, food intake, body mass, physical activity, or
+combinations of these factors.
 
-metaboTypeR provides a framework for mechanistic inference that combines:
+`metaboTypeR` provides a framework that combines:
 
-- Mixed-effects modeling
-- Covariate model comparison
-- Treatment attenuation analysis
-- Relative importance analysis
-- Shapley variance decomposition
+- longitudinal mixed-effects modeling,
+- covariate model comparison,
+- treatment-coefficient attenuation,
+- relative-importance analysis, and
+- conditional Shapley decomposition of Nakagawa marginal \\(R^2\\).
 
-to quantify the contribution of candidate mechanisms to a phenotype.
+These analyses describe model-based statistical attribution. They do not,
+by themselves, establish biological mediation or causation.
 
-# Example Dataset
+# Demonstration dataset
 
-Load the example dataset included with the package.
+This vignette uses deterministic simulated longitudinal data created
+specifically to demonstrate the software.
 
-```{r}
-data(sham_example)
+The simulated values are not experimental findings and should not be
+interpreted biologically.
 
-head(sham_example)
+The demonstration contains:
+
+- 40 subjects,
+- 10 repeated experimental days per subject,
+- two experimental groups,
+- two housing-temperature conditions,
+- sex,
+- food intake,
+- body mass,
+- physical activity, and
+- energy expenditure.
+
+```{r create-data}
+set.seed(20261215)
+
+n_subjects <- 40L
+n_days <- 10L
+
+example_data <- expand.grid(
+  subject.id = seq_len(n_subjects),
+  exp.day = seq_len(n_days),
+  KEEP.OUT.ATTRS = FALSE,
+  stringsAsFactors = FALSE
+)
+
+example_data$subject.id <- factor(
+  example_data$subject.id
+)
+
+subject_index <- as.integer(
+  example_data$subject.id
+)
+
+n_observations <- nrow(
+  example_data
+)
+
+# ----------------------------------------------------------
+# Subject-level variables
+# ----------------------------------------------------------
+
+subject_sex <- sample(
+  c("Female", "Male"),
+  n_subjects,
+  replace = TRUE
+)
+
+subject_temperature <- sample(
+  c("RT", "TN"),
+  n_subjects,
+  replace = TRUE
+)
+
+subject_group <- rep(
+  c("Control", "Treatment"),
+  length.out = n_subjects
+)
+
+example_data$sex <- factor(
+  subject_sex[subject_index],
+  levels = c(
+    "Female",
+    "Male"
+  )
+)
+
+example_data$housing_temp <- factor(
+  subject_temperature[subject_index],
+  levels = c(
+    "RT",
+    "TN"
+  )
+)
+
+example_data$group <- factor(
+  subject_group[subject_index],
+  levels = c(
+    "Control",
+    "Treatment"
+  )
+)
+
+# The demonstration contains one observation per subject per
+# experimental day. exp.hour is therefore a nominal constant
+# used to satisfy the metabo_analysis data schema.
+
+example_data$exp.hour <- 12
+
+# ----------------------------------------------------------
+# Candidate physiological variables
+# ----------------------------------------------------------
+
+example_data$Food_QC <- pmax(
+  0,
+  25 +
+    0.8 * example_data$exp.day +
+    2.0 * (
+      example_data$housing_temp == "RT"
+    ) +
+    rnorm(
+      n_observations,
+      mean = 0,
+      sd = 5
+    )
+)
+
+subject_body_mass <- 25 +
+  rnorm(
+    n_subjects,
+    mean = 0,
+    sd = 3
+  )
+
+example_data$BodyMass_QC <- pmax(
+  1,
+  subject_body_mass[subject_index] +
+    0.08 * example_data$exp.day +
+    rnorm(
+      n_observations,
+      mean = 0,
+      sd = 0.35
+    )
+)
+
+# Activity is expressed in arbitrary demonstration units.
+# Its scale is intentionally comparable to the other
+# continuous predictors to avoid unnecessary numerical
+# scaling warnings in the vignette.
+
+example_data$Activity_QC <- pmax(
+  0,
+  12 -
+    0.25 * example_data$exp.day +
+    1.2 * (
+      example_data$housing_temp == "RT"
+    ) +
+    rnorm(
+      n_observations,
+      mean = 0,
+      sd = 2
+    )
+)
+
+# ----------------------------------------------------------
+# Subject-specific random effects
+# ----------------------------------------------------------
+
+subject_intercepts <- rnorm(
+  n_subjects,
+  mean = 0,
+  sd = 0.35
+)
+
+subject_slopes <- rnorm(
+  n_subjects,
+  mean = 0,
+  sd = 0.025
+)
+
+# ----------------------------------------------------------
+# Simulated outcome
+# ----------------------------------------------------------
+
+example_data$kcal_hr_M <-
+  2.0 +
+  0.03 * example_data$exp.day +
+  0.45 * (
+    example_data$housing_temp == "RT"
+  ) +
+  0.10 * (
+    example_data$group == "Treatment"
+  ) +
+  0.015 * example_data$Food_QC +
+  0.025 * example_data$BodyMass_QC +
+  0.020 * example_data$Activity_QC +
+  subject_intercepts[subject_index] +
+  subject_slopes[subject_index] *
+    example_data$exp.day +
+  rnorm(
+    n_observations,
+    mean = 0,
+    sd = 0.12
+  )
+
+# ----------------------------------------------------------
+# Arrange columns
+# ----------------------------------------------------------
+
+example_data <- example_data[
+  ,
+  c(
+    "subject.id",
+    "group",
+    "sex",
+    "housing_temp",
+    "exp.day",
+    "exp.hour",
+    "Food_QC",
+    "BodyMass_QC",
+    "Activity_QC",
+    "kcal_hr_M"
+  ),
+  drop = FALSE
+]
+
+rownames(example_data) <- NULL
+
+head(example_data)
 ```
 
-# Define the Biological Question
+# Verify the demonstration data
 
-In this example we examine whether differences in energy expenditure are associated with:
+Before fitting models, verify that the required analysis columns are
+available.
 
-- Housing temperature
-- Body mass
-- Food intake
-- Physical activity
+```{r verify-data}
+required_analysis_columns <- c(
+  "subject.id",
+  "group",
+  "exp.day",
+  "exp.hour",
+  "kcal_hr_M"
+)
 
-The outcome variable is:
+missing_analysis_columns <- setdiff(
+  required_analysis_columns,
+  names(example_data)
+)
+
+if (length(missing_analysis_columns) > 0L) {
+
+  stop(
+    paste0(
+      "Demonstration data are missing required columns: ",
+      paste(
+        missing_analysis_columns,
+        collapse = ", "
+      )
+    ),
+    call. = FALSE
+  )
+}
+
+c(
+  observations = nrow(example_data),
+  subjects = length(
+    unique(example_data$subject.id)
+  )
+)
+```
+
+# Define the biological question
+
+In this demonstration, the outcome is energy expenditure:
 
 ```text
 kcal_hr_M
 ```
 
-The treatment variable is:
+Housing temperature is treated as an experimental factor of interest:
 
 ```text
 housing_temp
 ```
 
-# Run Mechanistic Inference
+The candidate physiological variables are:
 
-```{r}
-results <-
+- `Food_QC`,
+- `BodyMass_QC`, and
+- `Activity_QC`.
 
-  explain_outcome(
+The baseline model includes:
 
-    data = sham_example,
+- sex,
+- housing temperature, and
+- experimental day.
 
-    outcome = "kcal_hr_M",
+# Run the treatment-explanation workflow
 
-    treatment = "housing_temp",
+The treatment-explanation workflow compares covariate-adjusted models,
+evaluates treatment-coefficient attenuation, summarizes relative
+importance, and performs Shapley variance partitioning.
 
-    baseline = c(
-      "sex",
-      "housing_temp",
-      "exp.day"
-    ),
-
-    candidate_covariates = c(
-      "BodyMass_Mnz_QC",
-      "PedMeters_QC",
-      "FoodInA_QC"
-    )
-
+```{r run-explanation}
+results <- explain_outcome(
+  data = example_data,
+  outcome = "kcal_hr_M",
+  treatment = "housing_temp",
+  baseline = c(
+    "sex",
+    "housing_temp",
+    "exp.day"
+  ),
+  candidate_covariates = c(
+    "Food_QC",
+    "BodyMass_QC",
+    "Activity_QC"
   )
+)
 ```
 
-# Model Comparison
+# Model comparison
 
-The candidate models generated during analysis can be inspected directly.
+The fitted candidate models can be inspected through the model-comparison
+table.
 
-```{r}
+```{r model-comparison}
 results$model_table
 ```
 
-# Treatment Attenuation
+Model-comparison measures describe changes in fit among the evaluated
+models. They do not identify causal mechanisms.
 
-Treatment attenuation quantifies how much the treatment effect changes after adjustment for candidate explanatory variables.
+# Treatment attenuation
 
-```{r}
+Treatment attenuation describes how the estimated housing-temperature
+coefficient changes when candidate covariates are introduced.
+
+```{r attenuation-table}
 results$treatment_attenuation
 ```
 
-```{r fig.width=8, fig.height=5}
+```{r attenuation-plot}
 plot_treatment_attenuation(
   results$treatment_attenuation
 )
 ```
 
-Interpretation:
+A reduction in the treatment coefficient indicates that the adjusted model
+assigns less of the modeled outcome difference directly to housing
+temperature.
 
-Large reductions in the treatment coefficient suggest that a covariate explains a substantial portion of the treatment-associated phenotype.
+This is statistical attenuation. It is not, on its own, evidence that a
+candidate covariate causally mediates the temperature effect.
 
-# Relative Importance
+# Relative importance
 
-Relative importance evaluates how much each candidate covariate improves model fit compared with the baseline model.
+Relative importance describes how candidate covariates improve model fit
+within the evaluated model set.
 
-```{r}
+```{r importance-table}
 results$effect_sizes
 ```
 
-```{r fig.width=8, fig.height=5}
+```{r importance-plot}
 plot_effect_sizes(
   results$effect_sizes
 )
 ```
 
-Interpretation:
+Larger relative-importance values identify covariates that contribute more
+strongly to the model-comparison criterion used by the package.
 
-Variables with larger relative importance scores provide greater improvement in model fit.
+# Variance partitioning
 
-# Variance Partitioning
+`metaboTypeR` uses conditional Shapley decomposition to allocate
+incremental Nakagawa marginal \\(R^2\\) among explanatory variables.
 
-Shapley decomposition quantifies the proportion of explained variance attributable to each candidate mechanism.
-
-```{r}
+```{r partition-table}
 results$variance_partition$partition_table
 ```
 
-```{r fig.width=8, fig.height=5}
+Inspect the full \\(R^2\\) decomposition:
+
+```{r partition-r2}
+c(
+  baseline_r2 =
+    results$variance_partition$baseline_r2,
+
+  full_r2 =
+    results$variance_partition$full_r2,
+
+  incremental_r2 =
+    results$variance_partition$incremental_r2,
+
+  efficiency_error =
+    results$variance_partition$efficiency_error
+)
+```
+
+```{r partition-plot}
 plot_variance_partition(
   results$variance_partition
 )
 ```
 
-Interpretation:
+The percentages in the partition table are shares of incremental marginal
+\\(R^2\\). They are not percentages of total observed phenotype variance.
 
-Unlike single-model comparisons, Shapley decomposition evaluates all possible combinations of predictors and provides an order-independent estimate of variable importance.
+# Numerical diagnostics
 
-# Diagnostics
+The same fitted subset models are used for both the Shapley calculation and
+the numerical diagnostics.
 
-Model diagnostics can be inspected directly.
-
-```{r}
+```{r numerical-diagnostics}
 results$variance_partition$diagnostics
 ```
 
-# Automated Interpretation
+The diagnostics report:
 
-metaboTypeR automatically generates a narrative summary.
+- optimizer convergence,
+- singularity of the random-effects structure, and
+- the maximum available raw gradient.
 
-```{r}
+Attribution results require additional caution when subset models:
+
+- fail to converge,
+- are singular,
+- lack required variance estimates,
+- lack numerical diagnostics, or
+- produce nonfinite \\(R^2\\) values.
+
+# Interpretation
+
+```{r treatment-interpretation}
 cat(
   results$interpretation
 )
 ```
 
-# Choosing the Correct Analysis Framework
+The generated interpretation should be read as a description of
+model-based statistical association and attribution.
 
-metaboTypeR supports multiple complementary inference frameworks. These analyses answer different biological questions and should not be interpreted interchangeably.
+It should not be interpreted as evidence of causal mediation without an
+experimental design and analysis capable of supporting that claim.
 
-## Treatment Explanation
+# Generate a report object
 
-Use:
-
-```r
-explain_outcome()
-```
-
-Question:
-
-> Why does treatment X affect phenotype Y?
-
-Examples:
-
-- Why does burn injury alter energy expenditure?
-- Why does thermoneutral housing alter metabolism?
-- Why does a drug alter substrate utilization?
-
-Example:
-
-```r
-results <-
-
-  explain_outcome(
-
-    data = sham_example,
-
-    outcome = "kcal_hr_M",
-
-    treatment = "housing_temp",
-
-    baseline = c(
-      "sex",
-      "housing_temp",
-      "exp.day"
-    ),
-
-    candidate_covariates = c(
-      "BodyMass_Mnz_QC",
-      "PedMeters_QC",
-      "FoodInA_QC"
-    )
-
-  )
-```
-
-Treatment explanation evaluates whether candidate physiological variables explain an observed treatment effect.
-
----
-
-## Phenotype Attribution
-
-Use:
-
-```r
-explain_phenotype()
-```
-
-Question:
-
-> What explains variation in a phenotype across the entire study population?
-
-Example:
-
-```r
-results <-
-
-  explain_phenotype(
-
-    data = sham_example,
-
-    outcome = "kcal_hr_M",
-
-    adjustment_covariates = c(
-      "sex",
-      "exp.day"
-    ),
-
-    explanatory_covariates = c(
-      "injury",
-      "housing_temp",
-      "Food_QC",
-      "BodyMass_QC",
-      "PedMeters_QC"
-    )
-
-  )
-```
-
-Unlike treatment explanation, no variable is treated as privileged. All explanatory variables compete equally for variance attribution.
-
----
-
-## Driver Attribution
-
-Question:
-
-> Which experimental manipulations drive the phenotype?
-
-Examples of driver variables:
-
-```text
-injury
-housing temperature
-diet
-drug treatment
-genotype
-```
-
-Example:
-
-```r
-driver_results <-
-
-  explain_phenotype(
-
-    data = sham_example,
-
-    outcome = "kcal_hr_M",
-
-    adjustment_covariates = c(
-      "sex",
-      "exp.day"
-    ),
-
-    explanatory_covariates = c(
-      "injury",
-      "housing_temp"
-    ),
-
-    analysis_type = "driver"
-
-  )
-```
-
-Driver attribution is useful when the goal is to identify which experimental interventions contribute most strongly to phenotype variation.
-
----
-
-## Mechanistic Attribution
-
-Question:
-
-> Through which physiological mechanisms is the phenotype expressed?
-
-Examples of mechanistic variables:
-
-```text
-Food intake
-Body mass
-Activity
-RER
-REE
-TEE
-AEE
-```
-
-Example:
-
-```r
-mechanism_results <-
-
-  explain_phenotype(
-
-    data = burn_qc,
-
-    outcome = "kcal_hr_M",
-
-    adjustment_covariates = c(
-      "sex",
-      "exp.day",
-      "injury",
-      "housing_temp"
-    ),
-
-    explanatory_covariates = c(
-      "Food_QC",
-      "BodyMass_QC",
-      "PedMeters_QC"
-    ),
-
-    analysis_type = "mechanism"
-
-  )
-```
-
-Mechanistic attribution is intended to quantify downstream physiological mediators rather than experimental interventions.
-
----
-
-## Why Separate Drivers and Mechanisms?
-
-Experimental manipulations and physiological responses exist at different levels of the biological hierarchy.
-
-Example:
-
-```text
-Burn Injury
-          \
-           → Food Intake
-          /
-Housing Temperature
-
-Food Intake → Body Mass
-
-Body Mass → Energy Expenditure
-```
-
-If both drivers and downstream mediators are analyzed simultaneously, variance is often assigned to the downstream physiological variables.
-
-Separating driver attribution from mechanistic attribution frequently produces more biologically interpretable conclusions.
-
----
-
-## Burn Validation Example
-
-The burn validation dataset demonstrated this distinction clearly.
-
-### Driver Attribution
-
-Question:
-
-> Which experimental intervention drives energy expenditure?
-
-Result:
-
-```text
-Housing temperature explained substantially more variance
-than the burn injury label itself.
-```
-
-### Mechanistic Attribution
-
-Question:
-
-> Through what physiological mechanisms is the phenotype expressed?
-
-Result:
-
-```text
-Food intake explained the largest proportion
-of variance, followed by activity and body mass.
-```
-
-Together, these analyses provide a more complete mechanistic interpretation than either framework alone.
-
-# Report Generation
-
-A report object can be created from the analysis output.
-
-```{r}
-rep <- report_results(
+```{r report}
+report <- report_results(
   results
 )
 
-rep
+names(report)
 ```
 
-Reports can be exported for sharing and documentation.
+The report contains:
 
-```{r eval=FALSE}
-export_report(
-  results,
-  file = "mechanistic_inference_report.html"
+- the generated interpretation,
+- results text,
+- the model-comparison table,
+- treatment attenuation,
+- effect-size summaries,
+- the variance partition,
+- numerical diagnostics, and
+- a variance-partition plot.
+
+# Analysis modes in the unified workflow
+
+The supported unified workflow stores attribution results in a
+`metabo_analysis` object.
+
+The three attribution modes answer related but distinct scientific
+questions.
+
+# Create the analysis object
+
+```{r create-analysis-object}
+# Defensively verify the columns required by mt_analysis().
+#
+# These assignments normally do nothing because group and
+# exp.hour were created in the data-generation chunk. They
+# make the schema requirement explicit and protect this
+# vignette from future edits to that chunk.
+
+if (!"group" %in% names(example_data)) {
+
+  example_subjects <- levels(
+    example_data$subject.id
+  )
+
+  example_group_lookup <- data.frame(
+    subject.id = factor(
+      example_subjects,
+      levels = example_subjects
+    ),
+    group = factor(
+      rep(
+        c("Control", "Treatment"),
+        length.out = length(
+          example_subjects
+        )
+      ),
+      levels = c(
+        "Control",
+        "Treatment"
+      )
+    )
+  )
+
+  example_data <- merge(
+    example_data,
+    example_group_lookup,
+    by = "subject.id",
+    all.x = TRUE,
+    sort = FALSE
+  )
+}
+
+if (!"exp.hour" %in% names(example_data)) {
+  example_data$exp.hour <- 12
+}
+
+required_analysis_columns <- c(
+  "subject.id",
+  "group",
+  "exp.day",
+  "exp.hour",
+  "kcal_hr_M"
 )
+
+missing_analysis_columns <- setdiff(
+  required_analysis_columns,
+  names(example_data)
+)
+
+if (length(missing_analysis_columns) > 0L) {
+
+  stop(
+    paste0(
+      "Demonstration data are missing required columns: ",
+      paste(
+        missing_analysis_columns,
+        collapse = ", "
+      )
+    ),
+    call. = FALSE
+  )
+}
+
+example_analysis <- mt_analysis(
+  example_data
+)
+
+class(example_analysis)
 ```
 
-# Attribution Stability Assessment
+## General attribution
 
-Variance attribution may become unstable when explanatory variables are highly correlated.
+General attribution compares all designated explanatory variables after
+adjustment for baseline covariates.
 
-Examples include:
+```{r general-attribution}
+general_analysis <- mt_add_attribution(
+  analysis = example_analysis,
+  outcome = "kcal_hr_M",
+  analysis_type = "general",
+  adjustment_covariates = c(
+    "sex",
+    "exp.day"
+  ),
+  explanatory_covariates = c(
+    "housing_temp",
+    "Food_QC",
+    "BodyMass_QC",
+    "Activity_QC"
+  ),
+  name = "general_example"
+)
 
-- Food intake and body mass
-- Activity and energy expenditure
-- Housing temperature and downstream physiological responses
+general_result <- general_analysis$attribution$
+  general_example
 
-metaboTypeR automatically evaluates:
-
-- Negative Shapley values
-- Singular submodels
-- Non-positive total attributed variance
-
-and classifies analyses into three levels.
-
-## Stable
-
-A stable attribution has:
-
-- Positive total attributed variance
-- No negative Shapley values
-- No singular submodels
-
-Stable analyses may be interpreted normally.
-
----
-
-## Caution
-
-A cautionary attribution has:
-
-- Positive total attributed variance
-- Limited instability indicators
-- One or more minor decomposition warnings
-
-These results may still be biologically informative but should be interpreted carefully.
-
----
-
-## Unstable
-
-An unstable attribution has:
-
-- Non-positive total attributed variance
-- Multiple negative Shapley values
-- Singular submodels
-
-Percentage attributions should not be interpreted for unstable models.
-
----
-
-## Validation Examples
-
-### Thermoneutrality
-
-Driver Attribution
-
-```text
-Stable
+general_result$variance_partition$partition_table
 ```
 
-Mechanistic Attribution
+The general-attribution percentages are shares of incremental marginal
+\\(R^2\\) allocated among housing temperature, food intake, body mass, and
+activity after adjustment for sex and experimental day.
 
-```text
-Unstable
+## Driver attribution
+
+Driver attribution evaluates designated experimental factors. In this
+demonstration, housing temperature is the attributed experimental driver.
+
+```{r driver-attribution}
+driver_analysis <- mt_add_attribution(
+  analysis = example_analysis,
+  outcome = "kcal_hr_M",
+  analysis_type = "driver",
+  adjustment_covariates = c(
+    "sex",
+    "exp.day"
+  ),
+  explanatory_covariates =
+    "housing_temp",
+  name = "driver_example"
+)
+
+driver_result <- driver_analysis$attribution$
+  driver_example
+
+driver_result$variance_partition$partition_table
 ```
 
-Strong correlations among food intake, body mass, activity, and housing temperature prevented reliable decomposition.
+A single attributed variable receives 100% of the incremental variance
+allocated within that driver analysis.
 
-The thermoneutral dataset serves as a positive-control validation of the attribution stability framework.
+This does not mean that housing temperature explains 100% of total outcome
+variance.
 
----
+## Mechanistic attribution
 
-### Burn Injury
+Mechanistic attribution evaluates additional explanatory information after
+the experimental condition is incorporated into the adjustment model.
 
-Driver Attribution
+```{r mechanism-attribution}
+mechanism_analysis <- mt_add_attribution(
+  analysis = example_analysis,
+  outcome = "kcal_hr_M",
+  analysis_type = "mechanism",
+  adjustment_covariates = c(
+    "sex",
+    "exp.day",
+    "housing_temp"
+  ),
+  explanatory_covariates = c(
+    "Food_QC",
+    "BodyMass_QC",
+    "Activity_QC"
+  ),
+  name = "mechanism_example"
+)
 
-```text
-Caution
+mechanism_result <- mechanism_analysis$attribution$
+  mechanism_example
+
+mechanism_result$variance_partition$partition_table
 ```
 
-Mechanistic Attribution
+The mechanistic percentages describe how incremental marginal \\(R^2\\) is
+allocated among food intake, body mass, and activity after accounting for
+sex, experimental day, and housing temperature.
 
-```text
-Stable
+# Compare the three modes
+
+The three modes should not be interpreted interchangeably:
+
+- **General attribution** compares all designated measured predictors.
+- **Driver attribution** focuses on designated experimental factors.
+- **Mechanistic attribution** describes additional statistical attribution
+  after the experimental drivers are included in the adjustment model.
+
+All three are model-based statistical analyses. They do not independently
+establish causal mediation.
+
+# Reproducibility
+
+The demonstration data were generated using a fixed random seed:
+
+```r
+set.seed(20261215)
 ```
 
-The burn dataset produced a stable mechanistic decomposition with positive attributed variance and no singular models.
+The example is designed to provide reproducible software behavior.
 
-These analyses demonstrated that housing temperature was the dominant experimental driver of energy expenditure variation, while food intake emerged as a major physiological mediator.
-
----
-
-These validation studies demonstrate that treatment explanation, driver attribution, mechanistic attribution, and attribution stability assessment represent complementary analytical frameworks that should be interpreted together rather than independently.
-
-# Summary
-
-In this vignette we:
-
-1. Fit mixed-effects models
-2. Ranked candidate explanatory variables
-3. Evaluated treatment attenuation
-4. Quantified relative importance
-5. Performed Shapley variance decomposition
-6. Generated publication-quality visualizations
-7. Produced an interpretable mechanistic summary
-
-Together, these analyses provide a framework for identifying physiological mechanisms that contribute to metabolic phenotypes.
+The simulated effect sizes, model coefficients, \\(R^2\\) values, and
+attribution percentages are not reference biological values.

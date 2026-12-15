@@ -10,16 +10,34 @@ testthat::test_that(
   {
 
     # ----------------------------------------------------
-    # Generate data
+    # 1. Obtain package functions
     # ----------------------------------------------------
 
-    test_data <- make_attribution_test_data()
+    build_model_test <- getFromNamespace(
+      "build_model",
+      "metaboTypeR"
+    )
+
+    variance_partition_test <- getFromNamespace(
+      "variance_partition",
+      "metaboTypeR"
+    )
 
     # ----------------------------------------------------
-    # Fit model
+    # 2. Generate deterministic data
     # ----------------------------------------------------
 
-    test_mod <- metaboTypeR::build_model(
+    test_data <- make_attribution_test_data(
+      n_subjects = 40L,
+      n_days = 10L,
+      seed = 20261215L
+    )
+
+    # ----------------------------------------------------
+    # 3. Fit full model
+    # ----------------------------------------------------
+
+    test_mod <- build_model_test(
       data = test_data,
       outcome = "kcal_hr_M",
       predictors = c(
@@ -28,14 +46,16 @@ testthat::test_that(
         "housing_temp",
         "Food_QC",
         "BodyMass_QC"
-      )
+      ),
+      subject_var = "subject.id",
+      day_var = "exp.day"
     )
 
     # ----------------------------------------------------
-    # Calculate partition
+    # 4. Calculate variance partition
     # ----------------------------------------------------
 
-    vp <- metaboTypeR::variance_partition(
+    vp <- variance_partition_test(
       model = test_mod,
       adjust_vars = c(
         "sex",
@@ -45,7 +65,7 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # Verify class
+    # 5. Verify class
     # ----------------------------------------------------
 
     testthat::expect_s3_class(
@@ -54,12 +74,15 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # Verify components
+    # 6. Verify components
     # ----------------------------------------------------
 
     expected_components <- c(
       "partition_table",
       "diagnostics",
+      "total_partitioned_r2",
+      "method",
+      "adjust_vars",
       "interpretation",
       "baseline_r2",
       "full_r2",
@@ -69,17 +92,29 @@ testthat::test_that(
 
     testthat::expect_true(
       all(
-        expected_components %in% names(vp)
+        expected_components %in%
+          names(vp)
       )
     )
 
     # ----------------------------------------------------
-    # Verify partition table
+    # 7. Verify partition table
     # ----------------------------------------------------
 
     testthat::expect_s3_class(
       vp$partition_table,
       "data.frame"
+    )
+
+    testthat::expect_true(
+      all(
+        c(
+          "Variable",
+          "Shapley_R2",
+          "Percent"
+        ) %in%
+          names(vp$partition_table)
+      )
     )
 
     testthat::expect_setequal(
@@ -91,8 +126,24 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # Verify subset count
+    # 8. Verify adjustment variables
     # ----------------------------------------------------
+
+    testthat::expect_identical(
+      vp$adjust_vars,
+      c(
+        "sex",
+        "exp.day",
+        "housing_temp"
+      )
+    )
+
+    # ----------------------------------------------------
+    # 9. Verify subset count
+    # ----------------------------------------------------
+
+    # Two explanatory variables produce four models:
+    # baseline, each single variable, and the full subset.
 
     testthat::expect_equal(
       nrow(vp$diagnostics),
@@ -100,11 +151,60 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # Verify Shapley efficiency
+    # 10. Verify numerical diagnostics
+    # ----------------------------------------------------
+
+    testthat::expect_true(
+      all(vp$diagnostics$Converged)
+    )
+
+    testthat::expect_false(
+      any(vp$diagnostics$Singular)
+    )
+
+    testthat::expect_true(
+      all(
+        is.finite(
+          vp$diagnostics$Max_Gradient
+        )
+      )
+    )
+
+    # ----------------------------------------------------
+    # 11. Verify R2 decomposition
+    # ----------------------------------------------------
+
+    testthat::expect_true(
+      is.finite(vp$baseline_r2)
+    )
+
+    testthat::expect_true(
+      is.finite(vp$full_r2)
+    )
+
+    testthat::expect_true(
+      is.finite(vp$incremental_r2)
+    )
+
+    testthat::expect_equal(
+      vp$incremental_r2,
+      vp$full_r2 -
+        vp$baseline_r2,
+      tolerance = 1e-6
+    )
+
+    # ----------------------------------------------------
+    # 12. Verify Shapley efficiency
     # ----------------------------------------------------
 
     testthat::expect_equal(
       sum(vp$partition_table$Shapley_R2),
+      vp$incremental_r2,
+      tolerance = 1e-6
+    )
+
+    testthat::expect_equal(
+      vp$total_partitioned_r2,
       vp$incremental_r2,
       tolerance = 1e-6
     )
@@ -115,11 +215,15 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # Verify percentages when available
+    # 13. Verify percentages
     # ----------------------------------------------------
 
     if (
-      all(is.finite(vp$partition_table$Percent))
+      all(
+        is.finite(
+          vp$partition_table$Percent
+        )
+      )
     ) {
 
       testthat::expect_equal(
@@ -131,13 +235,16 @@ testthat::test_that(
     } else {
 
       testthat::expect_true(
-        all(is.na(vp$partition_table$Percent))
+        all(
+          is.na(
+            vp$partition_table$Percent
+          )
+        )
       )
-
     }
 
     # ----------------------------------------------------
-    # Verify interpretation
+    # 14. Verify interpretation
     # ----------------------------------------------------
 
     testthat::expect_type(
@@ -145,10 +252,14 @@ testthat::test_that(
       "character"
     )
 
+    testthat::expect_length(
+      vp$interpretation,
+      1L
+    )
+
     testthat::expect_gt(
       nchar(vp$interpretation),
       0L
     )
-
   }
 )

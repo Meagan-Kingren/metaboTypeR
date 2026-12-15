@@ -2,7 +2,7 @@
 # test-shapley_r2.R
 # metaboTypeR
 #
-# Structural tests for shapley_r2().
+# Structural and numerical tests for shapley_r2().
 # ============================================================
 
 testthat::test_that(
@@ -10,16 +10,34 @@ testthat::test_that(
   {
 
     # ----------------------------------------------------
-    # Generate data
+    # 1. Obtain package functions
     # ----------------------------------------------------
 
-    test_data <- make_attribution_test_data()
+    build_model_test <- getFromNamespace(
+      "build_model",
+      "metaboTypeR"
+    )
+
+    shapley_r2_test <- getFromNamespace(
+      "shapley_r2",
+      "metaboTypeR"
+    )
 
     # ----------------------------------------------------
-    # Fit model
+    # 2. Generate deterministic data
     # ----------------------------------------------------
 
-    test_mod <- metaboTypeR::build_model(
+    test_data <- make_attribution_test_data(
+      n_subjects = 40L,
+      n_days = 10L,
+      seed = 20261215L
+    )
+
+    # ----------------------------------------------------
+    # 3. Fit full model
+    # ----------------------------------------------------
+
+    test_mod <- build_model_test(
       data = test_data,
       outcome = "kcal_hr_M",
       predictors = c(
@@ -28,14 +46,16 @@ testthat::test_that(
         "housing_temp",
         "Food_QC",
         "BodyMass_QC"
-      )
+      ),
+      subject_var = "subject.id",
+      day_var = "exp.day"
     )
 
     # ----------------------------------------------------
-    # Calculate Shapley contributions
+    # 4. Calculate conditional Shapley contributions
     # ----------------------------------------------------
 
-    shp <- metaboTypeR::shapley_r2(
+    shp <- shapley_r2_test(
       model = test_mod,
       adjust_vars = c(
         "sex",
@@ -45,7 +65,7 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # Verify structure
+    # 5. Verify structure
     # ----------------------------------------------------
 
     testthat::expect_s3_class(
@@ -53,22 +73,21 @@ testthat::test_that(
       "data.frame"
     )
 
-    testthat::expect_true(
-      all(
-        c(
-          "Variable",
-          "Shapley_R2"
-        ) %in% names(shp)
+    testthat::expect_identical(
+      names(shp),
+      c(
+        "Variable",
+        "Shapley_R2"
       )
     )
 
-    testthat::expect_gt(
+    testthat::expect_equal(
       nrow(shp),
-      0L
+      2L
     )
 
     # ----------------------------------------------------
-    # Verify attributed variables
+    # 6. Verify attributed variables
     # ----------------------------------------------------
 
     testthat::expect_setequal(
@@ -80,17 +99,66 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # Verify finite values
+    # 7. Verify finite values
     # ----------------------------------------------------
 
     testthat::expect_true(
       all(
-        is.finite(shp$Shapley_R2)
+        is.finite(
+          shp$Shapley_R2
+        )
       )
     )
 
     # ----------------------------------------------------
-    # Verify incremental R2
+    # 8. Verify R2 attributes
+    # ----------------------------------------------------
+
+    required_attributes <- c(
+      "baseline_r2",
+      "full_r2",
+      "incremental_r2",
+      "efficiency_error"
+    )
+
+    testthat::expect_true(
+      all(
+        required_attributes %in%
+          names(attributes(shp))
+      )
+    )
+
+    testthat::expect_true(
+      is.finite(
+        attr(shp, "baseline_r2")
+      )
+    )
+
+    testthat::expect_true(
+      is.finite(
+        attr(shp, "full_r2")
+      )
+    )
+
+    testthat::expect_true(
+      is.finite(
+        attr(shp, "incremental_r2")
+      )
+    )
+
+    # ----------------------------------------------------
+    # 9. Verify full-minus-baseline relationship
+    # ----------------------------------------------------
+
+    testthat::expect_equal(
+      attr(shp, "incremental_r2"),
+      attr(shp, "full_r2") -
+        attr(shp, "baseline_r2"),
+      tolerance = 1e-6
+    )
+
+    # ----------------------------------------------------
+    # 10. Verify Shapley efficiency
     # ----------------------------------------------------
 
     testthat::expect_equal(
@@ -99,5 +167,9 @@ testthat::test_that(
       tolerance = 1e-6
     )
 
+    testthat::expect_lte(
+      attr(shp, "efficiency_error"),
+      1e-6
+    )
   }
 )

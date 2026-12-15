@@ -2,21 +2,98 @@
 % Please edit documentation in R/shapley_r2.R
 \name{shapley_r2}
 \alias{shapley_r2}
-\title{Shapley Variance Decomposition}
+\title{Calculate conditional Shapley contributions to marginal R2}
 \usage{
-shapley_r2(model, adjust_vars = c("sex", "exp.day"))
+shapley_r2(model, adjust_vars = c("sex", "exp.day"), fits = NULL)
 }
 \arguments{
-\item{model}{Full mixed model.}
+\item{model}{An \code{lmerMod} object containing the adjustment and explanatory
+variables to be evaluated.}
 
-\item{adjust_vars}{Variables retained
-in every model.}
+\item{adjust_vars}{A character vector naming variables that should be
+included in every subset model but excluded from Shapley attribution.
+Defaults to \code{c("sex", "exp.day")}.}
+
+\item{fits}{Optional named list of precomputed \code{lmerMod} subset models,
+including the adjustment-only model named \code{".baseline"}. The remaining
+names must correspond to every nonempty combination of the explanatory
+variables, with variable names sorted and joined by \code{"+"}. If \code{NULL},
+the required subset models are fitted internally.}
 }
 \value{
-Data frame.
+A data frame with one row per attributed explanatory variable and
+the following columns:
+
+\describe{
+\item{Variable}{Name of the attributed explanatory variable.}
+\item{Shapley_R2}{Conditional Shapley contribution to incremental
+Nakagawa marginal R2.}
+}
+
+The returned data frame also contains the following attributes:
+
+\describe{
+\item{baseline_r2}{Marginal R2 of the adjustment-only model.}
+\item{full_r2}{Marginal R2 of the full model.}
+\item{incremental_r2}{Difference between full and baseline marginal R2.}
+\item{efficiency_error}{Absolute difference between the sum of the
+Shapley contributions and the incremental marginal R2.}
+}
 }
 \description{
-Calculate Shapley contributions for
-mechanistic variables while retaining
-adjustment variables in all models.
+Calculates exact conditional Shapley contributions for the fixed-effect
+predictors in a mixed-effects model. Variables listed in \code{adjust_vars}
+are included in every subset model but do not receive Shapley
+contributions.
+}
+\details{
+The value function is Nakagawa marginal R2. The adjustment-only model is
+used as the baseline, so the Shapley contributions sum to the difference
+between the full-model marginal R2 and the adjustment-only marginal R2.
+
+Precomputed subset models may be supplied through \code{fits}. This allows the
+same fitted models to be reused for attribution and numerical diagnostics,
+avoiding duplicate model fitting.
+
+For explanatory variable \eqn{v}, the contribution is calculated across
+every subset that excludes \eqn{v}. Each marginal contribution is weighted
+using the exact Shapley weight:
+
+\deqn{
+  \frac{|S|!(p-|S|-1)!}{p!}
+}
+
+where \eqn{S} is a subset of the remaining explanatory variables and
+\eqn{p} is the total number of explanatory variables.
+
+All required subset R2 estimates must be finite. The function also checks
+the Shapley efficiency property and stops if the absolute efficiency error
+exceeds \code{1e-6}.
+}
+\examples{
+\dontrun{
+model <- build_model(
+  data = analysis_data,
+  outcome = "kcal_hr_M",
+  predictors = c(
+    "sex",
+    "exp.day",
+    "housing_temp",
+    "Food_QC",
+    "BodyMass_QC"
+  )
+)
+
+contributions <- shapley_r2(
+  model = model,
+  adjust_vars = c(
+    "sex",
+    "exp.day",
+    "housing_temp"
+  )
+)
+
+contributions
+}
+
 }

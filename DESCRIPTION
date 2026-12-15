@@ -17,6 +17,8 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
 Roxygen: list(markdown = TRUE)
+Depends: 
+    R (>= 4.1.0)
 Imports:
     dplyr,
     tidyr,
@@ -24,10 +26,16 @@ Imports:
     readr,
     zoo,
     lme4,
-    ggplot2, 
+    ggplot2,
     performance,
     reformulas,
-    knitr
+    knitr,
+    plotly,
+    emmeans,
+    tibble,
+    lmerTest,
+    stats,
+    tidyselect
 Suggests:
     testthat (>= 3.0.0),
     rmarkdown

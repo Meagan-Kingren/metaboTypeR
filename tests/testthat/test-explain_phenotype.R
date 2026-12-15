@@ -2,7 +2,7 @@
 # test-explain_phenotype.R
 # metaboTypeR
 #
-# Tests for explain_phenotype()
+# Tests for the internal explain_phenotype() function.
 #
 # Uses deterministic longitudinal test data.
 # Does not depend on sham_example.
@@ -13,7 +13,16 @@ testthat::test_that(
   {
 
     # ----------------------------------------------------
-    # 1. Generate test data
+    # 1. Obtain internal function
+    # ----------------------------------------------------
+
+    explain_phenotype_test <- getFromNamespace(
+      "explain_phenotype",
+      "metaboTypeR"
+    )
+
+    # ----------------------------------------------------
+    # 2. Generate deterministic test data
     # ----------------------------------------------------
 
     test_data <- make_attribution_test_data(
@@ -23,10 +32,10 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # 2. Run phenotype attribution
+    # 3. Run phenotype attribution
     # ----------------------------------------------------
 
-    pheno <- metaboTypeR::explain_phenotype(
+    pheno <- explain_phenotype_test(
       data = test_data,
       outcome = "kcal_hr_M",
       adjustment_covariates = c(
@@ -44,7 +53,7 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # 3. Verify result class
+    # 4. Verify result class
     # ----------------------------------------------------
 
     testthat::expect_s3_class(
@@ -53,32 +62,55 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # 4. Verify expected components
+    # 5. Verify expected components
     # ----------------------------------------------------
+
+    expected_components <- c(
+      "model",
+      "analysis_type",
+      "adjustment_covariates",
+      "explanatory_covariates",
+      "variance_partition",
+      "stability",
+      "interpretation"
+    )
 
     testthat::expect_true(
       all(
-        c(
-          "model",
-          "variance_partition",
-          "stability",
-          "interpretation",
-          "analysis_type",
-          "adjustment_covariates",
-          "explanatory_covariates"
-        ) %in% names(pheno)
+        expected_components %in%
+          names(pheno)
       )
     )
 
     # ----------------------------------------------------
-    # 5. Verify explanatory variables
+    # 6. Verify analysis configuration
     # ----------------------------------------------------
 
-    expected_variables <- c(
-      "housing_temp",
-      "Food_QC",
-      "BodyMass_QC"
+    testthat::expect_identical(
+      pheno$analysis_type,
+      "general"
     )
+
+    testthat::expect_identical(
+      pheno$adjustment_covariates,
+      c(
+        "sex",
+        "exp.day"
+      )
+    )
+
+    testthat::expect_identical(
+      pheno$explanatory_covariates,
+      c(
+        "housing_temp",
+        "Food_QC",
+        "BodyMass_QC"
+      )
+    )
+
+    # ----------------------------------------------------
+    # 7. Verify attributed variables
+    # ----------------------------------------------------
 
     actual_variables <-
       pheno$variance_partition$
@@ -86,21 +118,31 @@ testthat::test_that(
 
     testthat::expect_setequal(
       actual_variables,
-      expected_variables
+      c(
+        "housing_temp",
+        "Food_QC",
+        "BodyMass_QC"
+      )
     )
 
     # ----------------------------------------------------
-    # 6. Verify adjustment variables
+    # 8. Verify adjustment variables
     # ----------------------------------------------------
 
     testthat::expect_identical(
       pheno$variance_partition$adjust_vars,
-      c("sex", "exp.day")
+      c(
+        "sex",
+        "exp.day"
+      )
     )
 
     # ----------------------------------------------------
-    # 7. Verify subset count
+    # 9. Verify subset enumeration
     # ----------------------------------------------------
+
+    # Three explanatory variables produce:
+    # 2^3 = 8 subset models, including the baseline.
 
     testthat::expect_equal(
       nrow(
@@ -110,7 +152,7 @@ testthat::test_that(
     )
 
     # ----------------------------------------------------
-    # 8. Verify stability structure
+    # 10. Verify stability structure
     # ----------------------------------------------------
 
     testthat::expect_type(
@@ -120,11 +162,27 @@ testthat::test_that(
 
     testthat::expect_true(
       pheno$stability$stability_level %in%
-        c("stable", "caution", "unstable")
+        c(
+          "stable",
+          "caution",
+          "unstable"
+        )
+    )
+
+    testthat::expect_true(
+      all(
+        c(
+          "convergence_failures",
+          "singular_models",
+          "missing_gradients",
+          "invalid_shapley_values"
+        ) %in%
+          names(pheno$stability)
+      )
     )
 
     # ----------------------------------------------------
-    # 9. Verify interpretation
+    # 11. Verify interpretation
     # ----------------------------------------------------
 
     testthat::expect_type(
@@ -132,9 +190,14 @@ testthat::test_that(
       "character"
     )
 
+    testthat::expect_length(
+      pheno$interpretation,
+      1L
+    )
+
     testthat::expect_gt(
       nchar(pheno$interpretation),
-      0
+      0L
     )
 
     testthat::expect_match(
@@ -142,8 +205,13 @@ testthat::test_that(
       "incremental marginal R2"
     )
 
+    testthat::expect_match(
+      pheno$interpretation,
+      "not causal effects"
+    )
+
     # ----------------------------------------------------
-    # 10. Verify Shapley efficiency
+    # 12. Verify Shapley efficiency
     # ----------------------------------------------------
 
     vp <- pheno$variance_partition
@@ -154,5 +222,9 @@ testthat::test_that(
       tolerance = 1e-6
     )
 
+    testthat::expect_lte(
+      vp$efficiency_error,
+      1e-6
+    )
   }
 )

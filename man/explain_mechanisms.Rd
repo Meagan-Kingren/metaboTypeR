@@ -2,7 +2,7 @@
 % Please edit documentation in R/explain_mechanisms.R
 \name{explain_mechanisms}
 \alias{explain_mechanisms}
-\title{Explain Mechanisms}
+\title{Explain conditional physiological contributions to a phenotype}
 \usage{
 explain_mechanisms(
   data,
@@ -14,18 +14,59 @@ explain_mechanisms(
 )
 }
 \arguments{
-\item{data}{Data frame containing phenotype data.}
+\item{data}{A data frame containing the outcome, adjustment covariates,
+mechanism variables, subject identifier, and experimental-day variable.}
 
-\item{outcome}{Outcome variable.}
+\item{outcome}{A single character string naming the numeric outcome.}
 
-\item{adjustment_covariates}{Variables retained in all models.}
+\item{adjustment_covariates}{A character vector naming variables that
+should be included in every subset model but excluded from attribution.}
 
-\item{mechanism_variables}{Mechanism variables evaluated for attribution.}
+\item{mechanism_variables}{A nonempty character vector naming physiological
+or mechanistic variables that should receive Shapley contributions.}
 
-\item{subject_var}{Subject identifier column.}
+\item{subject_var}{A single character string naming the subject identifier.
+Defaults to \code{"subject.id"}.}
 
-\item{day_var}{Time variable column.}
+\item{day_var}{A single character string naming the experimental-day
+variable. Defaults to \code{"exp.day"}.}
+}
+\value{
+An object of class \code{metabo_phenotype} containing the fitted model,
+conditional Shapley variance partition, numerical stability diagnostics,
+and generated interpretation.
 }
 \description{
-Mechanistic attribution analysis.
+Fits a longitudinal mixed-effects model and performs conditional Shapley
+decomposition for designated physiological or mechanistic variables.
+Variables supplied through \code{adjustment_covariates} are included in every
+subset model but do not receive Shapley contributions.
+}
+\details{
+Mechanistic attribution partitions incremental Nakagawa marginal R2 among
+the supplied \code{mechanism_variables}, conditional on all variables supplied
+through \code{adjustment_covariates}.
+
+This is statistical attribution. The function does not independently
+establish mediation or a causal biological mechanism.
+}
+\examples{
+\dontrun{
+result <- explain_mechanisms(
+  data = analysis_data,
+  outcome = "kcal_hr_M",
+  adjustment_covariates = c(
+    "sex",
+    "exp.day",
+    "injury",
+    "housing_temp"
+  ),
+  mechanism_variables = c(
+    "Food_QC",
+    "BodyMass_QC",
+    "PedMeters_QC"
+  )
+)
+}
+
 }
