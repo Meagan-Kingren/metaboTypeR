@@ -5,6 +5,24 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Circadian merge
+
+- `merge_circadian()` now uses each run's start time to renumber the macro's
+  circadian days (`method = "start_time"`, the default). The macro numbers
+  days from each file's first timestamp (`N` = dark phase, `N.5` = light phase
+  of the Nth lights-on-to-lights-on day). Each hourly row gets a phase date and
+  `Cycle`, `exp.phase_day` counts days from the one containing the start time,
+  and circadian days are shifted by the per-run offset before joining. No rows
+  are removed. New required arguments: `lights_on`, `lights_off`.
+- The previous behaviour (join on `exp.day_merge`) is `method = "day_column"`.
+- On the burn data this corrects run 5, whose file starts after midnight:
+  agreement between circadian `Avg_EE` and hourly `kcal_hr_M` rises from 74%
+  to 97% of 12-hour phases. Runs 3 and 4 no longer split a light phase at the
+  start-time boundary.
+- `mt_import_runs()` adds a `file_start` column so the macro's day numbers can
+  still be read after rows are trimmed. `metabo_process()` records it before
+  `align_experiment()` and passes its light settings to `merge_circadian()`.
+
 ## Shiny app
 
 - New `launch_metaboTypeR()` opens an interactive app that attributes

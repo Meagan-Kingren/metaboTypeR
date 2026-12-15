@@ -28,7 +28,8 @@ test_that(
 
     out <- merge_circadian(
       ts,
-      circ
+      circ,
+      method = "day_column"
     )
 
     expect_equal(
@@ -89,7 +90,8 @@ test_that(
 
     out <- merge_circadian(
       ts,
-      circ
+      circ,
+      method = "day_column"
     )
 
     expect_equal(

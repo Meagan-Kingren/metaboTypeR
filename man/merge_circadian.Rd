@@ -7,11 +7,19 @@
 merge_circadian(
   ts_data,
   circadian_data,
+  lights_on = NULL,
+  lights_off = NULL,
   ts_id_col = "subject.id",
   circadian_id_col = "Animal",
-  ts_day_col = "exp.day_merge",
-  circadian_day_col = "exp.day",
-  cycle_col = "Cycle"
+  circadian_day_col = NULL,
+  cycle_col = "Cycle",
+  datetime_col = "DateTime",
+  run_col = "run_id",
+  start_col = "start_time",
+  start_time = NULL,
+  file_start_col = "file_start",
+  method = c("start_time", "day_column"),
+  ts_day_col = "exp.day_merge"
 )
 }
 \arguments{
@@ -19,20 +27,80 @@ merge_circadian(
 
 \item{circadian_data}{Circadian summary dataset.}
 
+\item{lights_on, lights_off}{Hours lights turn on and off
+(0-23). Required for \code{method = "start_time"}.}
+
 \item{ts_id_col}{Subject identifier in TS data.}
 
 \item{circadian_id_col}{Subject identifier in circadian data.}
 
-\item{ts_day_col}{Day column in TS data.}
+\item{circadian_day_col}{Day column in circadian data.
+Defaults to \code{"Day"} for \code{method = "start_time"} and
+\code{"exp.day"} for \code{method = "day_column"}.}
 
-\item{circadian_day_col}{Day column in circadian data.}
+\item{cycle_col}{Cycle variable (1 = light, 0 = dark).}
 
-\item{cycle_col}{Cycle variable.}
+\item{datetime_col}{Timestamp column in TS data.}
+
+\item{run_col}{Run identifier in TS data. If absent, all rows
+are treated as one run.}
+
+\item{start_col}{Column holding each run's start time, as
+added by \code{\link[=align_experiment_runs]{align_experiment_runs()}}.}
+
+\item{start_time}{Start time to use when \code{start_col} is not
+in the data.}
+
+\item{file_start_col}{Column holding each file's first
+timestamp.}
+
+\item{method}{\code{"start_time"} (default) or \code{"day_column"}.}
+
+\item{ts_day_col}{Day column in TS data, for
+\code{method = "day_column"} only.}
 }
 \value{
-Data frame.
+The time-series data with the circadian columns
+added. With \code{method = "start_time"} it also gains
+\code{phase_date}, \code{exp.phase_day} and \code{Cycle}. Attributes:
+\code{unmatched_rows} (rows with no circadian match) and, for
+\code{method = "start_time"}, \code{circadian_offsets} (one row per
+run: file start, start time and day offset).
 }
 \description{
-Merge time-series Promethion data with
+Merge time-series Promethion data with the macro's 12-hour
 circadian summaries.
+}
+\details{
+The macro numbers circadian days from the first timestamp of
+each file, not from the experiment start: \code{Day = N} is the
+dark phase and \code{Day = N.5} the light phase of the Nth
+lights-on-to-lights-on day of the file. With the default
+\code{method = "start_time"}, both datasets are put on one
+experimental timeline before joining:
+\enumerate{
+\item Each time-series row gets a light/dark \code{Cycle} (1 = light,
+0 = dark) and a phase date: its timestamp shifted back by
+\code{lights_on} hours, so a night that crosses midnight keeps
+the date it started on.
+\item \code{exp.phase_day} counts lights-on-to-lights-on days from
+each run's start time: day 1 is the day containing the
+start time, earlier days are 0, -1, ...
+\item Circadian days are renumbered the same way. For each run,
+the offset is the number of days between the file's first
+day and the start day, so circadian \code{exp.phase_day = floor(Day) - offset}.
+\item Rows are joined on animal, \code{exp.phase_day} and \code{Cycle}.
+}
+
+No rows are removed. Rows before the start time keep their
+(zero or negative) phase days.
+
+The file's first timestamp is taken from a \code{file_start}
+column if present (as added by \code{\link[=mt_import_runs]{mt_import_runs()}}), otherwise
+from the earliest timestamp of each run in \code{ts_data}. If rows
+were already removed from the start of a file, supply
+\code{file_start} so the macro's day numbers are read correctly.
+
+\code{method = "day_column"} keeps the original behaviour: a join
+on a precomputed day column (\code{ts_day_col}) and \code{Cycle}.
 }

@@ -322,6 +322,11 @@ mt_import_runs <- function(
         as.character(d$DateTime[bad][1]), "'."))
     }
     d$DateTime <- app_format_time(parsed)
+
+    # First timestamp of the file: merge_circadian() needs it to
+    # read the macro's day numbers after rows are trimmed.
+    d$file_start <- app_format_time(suppressWarnings(
+      min(parsed, na.rm = TRUE)))
     d$DateTime[!nzchar(d$DateTime)] <- NA
 
     d[[animal_col]] <- as.character(d[[animal_col]])

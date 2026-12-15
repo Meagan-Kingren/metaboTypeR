@@ -21,6 +21,15 @@ metabo_process <- function(
 
   validate_config(config)
 
+  # Record the file's first timestamp before rows before the
+  # start are removed: merge_circadian() counts the macro's
+  # circadian days from it.
+  if (!"file_start" %in% names(ts_data) &&
+      "DateTime" %in% names(ts_data)) {
+    ts_data$file_start <- min(
+      circadian_parse_time(ts_data$DateTime), na.rm = TRUE)
+  }
+
   ts_data <-
 
     align_experiment(
@@ -47,7 +56,10 @@ metabo_process <- function(
 
     merge_circadian(
       ts_data,
-      circadian_data
+      circadian_data,
+      lights_on = config$lights_on,
+      lights_off = config$lights_off,
+      start_time = start_time
     )
 
   ts_data
