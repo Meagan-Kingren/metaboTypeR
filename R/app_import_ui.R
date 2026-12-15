@@ -46,6 +46,27 @@ app_import_ui <- function() {
                             "to the animal column of the data files.")
           ),
           bslib::accordion_panel(
+            "Circadian summary",
+            shiny::fileInput("circadian_file", NULL, accept = ".csv",
+                             placeholder = "Macro circadian .csv"),
+            shiny::selectInput("circ_id_col", "Animal column",
+                               choices = NULL),
+            shiny::div(
+              class = "d-flex gap-2",
+              shiny::selectInput("circ_day_col", "Day column",
+                                 choices = NULL),
+              shiny::selectInput("circ_cycle_col", "Cycle column",
+                                 choices = NULL)
+            ),
+            shiny::helpText(
+              "The macro's 12-hour light/dark summaries. Its days are",
+              "counted from each file's first timestamp; they are",
+              "renumbered from each run's start time before merging.",
+              "The animal column is matched to subject.id, so the",
+              "metadata usually needs to be uploaded too."
+            )
+          ),
+          bslib::accordion_panel(
             "Exclusions",
             shiny::selectInput("excl_col", "Exclude by column",
                                choices = c("(none)" = "")),

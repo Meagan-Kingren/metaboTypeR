@@ -184,7 +184,9 @@ launch_metaboTypeR()
    file its timestamp column and start time (or upload a table of
    `run_id, start_time`). Each run's start becomes hour 0, so runs recorded on
    different dates share one experimental timeline. Optionally trim to a time
-   window, add metadata, exclude groups or animals, and run QC.
+   window, add metadata and the macro's circadian summary file, exclude groups
+   or animals, and run QC. A per-run check shows how well the merged circadian
+   values match the hourly data.
 2. **Data**: use the imported dataset, upload already-processed data
    (.csv, .tsv or .rds), or try the simulated demo dataset.
 3. **Model**: choose the outcome, then sort variables into *Adjust for*

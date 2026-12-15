@@ -182,6 +182,10 @@ app_run_qc_logged <- function(data, config) {
 #' 4. [add_metadata()] joins the metadata table, if given.
 #' 5. Excluded groups and animals are removed.
 #' 6. [assign_circadian()] and, if `qc = TRUE`, [run_qc()].
+#' 7. If `circadian` is given, [merge_circadian()] joins the
+#'    macro's 12-hour summaries, renumbered from each run's
+#'    start time, and [mt_circadian_agreement()] checks the
+#'    match per run.
 #'
 #' QC runs after trimming, so cumulative QC variables (for
 #' example `Food_QC`) start at zero at the first hour kept for
@@ -207,10 +211,24 @@ app_run_qc_logged <- function(data, config) {
 #' @param qc Run [run_qc()].
 #' @param config A [metabo_config()] object. Required: it sets
 #'   the light schedule and the QC thresholds.
+#' @param circadian Optional circadian summary data frame from
+#'   the macro, with one row per animal, `Day` and `Cycle`.
+#' @param circadian_id_col Animal identifier in `circadian`. It
+#'   is matched to `subject.id` in the data, so metadata that
+#'   supplies `subject.id` is usually needed.
+#' @param circadian_day_col Day column in `circadian`.
+#' @param circadian_cycle_col Cycle column in `circadian`
+#'   (1 = light, 0 = dark).
+#' @param agreement_outcome Hourly column compared with
+#'   `agreement_circadian_col` in the agreement check.
+#' @param agreement_circadian_col Circadian column holding the
+#'   12-hour mean of `agreement_outcome`.
 #'
 #' @return A list with `data` (the aligned data frame),
 #'   `runs` (a per-run summary), `qc_log`, `steps` (rows kept
-#'   after each step) and `notes` (messages for the user).
+#'   after each step), `circadian_agreement` (per-run check, or
+#'   `NULL`), `circadian_offsets` and `notes` (messages for the
+#'   user).
 #'
 #' @export
 
@@ -225,7 +243,13 @@ mt_import_runs <- function(
     exclude_values = character(),
     exclude_animals = character(),
     qc = TRUE,
-    config
+    config,
+    circadian = NULL,
+    circadian_id_col = "Animal",
+    circadian_day_col = "Day",
+    circadian_cycle_col = "Cycle",
+    agreement_outcome = "kcal_hr_M",
+    agreement_circadian_col = "Avg_EE"
 ) {
 
   if (missing(config) || !inherits(config, "metabo_config")) {
@@ -491,12 +515,95 @@ mt_import_runs <- function(
     qc_log <- qc_run$log
   }
 
+  # ----------------------------------------------------------
+  # 8. Circadian summaries
+  # ----------------------------------------------------------
+
+  agreement <- NULL
+  offsets <- NULL
+
+  if (!is.null(circadian)) {
+
+    circadian <- as.data.frame(circadian, stringsAsFactors = FALSE)
+    circadian <- circadian[, nzchar(names(circadian)), drop = FALSE]
+
+    keys <- c(circadian_id_col, circadian_day_col, circadian_cycle_col)
+    missing_keys <- setdiff(keys, names(circadian))
+
+    if (length(missing_keys) > 0L) {
+      stop("Circadian file has no column(s): ",
+           paste(missing_keys, collapse = ", "), ".", call. = FALSE)
+    }
+
+    circ_ids <- unique(as.character(circadian[[circadian_id_col]]))
+    data_ids <- unique(as.character(aligned$subject.id))
+
+    if (!any(data_ids %in% circ_ids)) {
+      stop("No animal in the circadian file matches subject.id in ",
+           "the data. The circadian '", circadian_id_col, "' column ",
+           "holds values like '", circ_ids[1], "'; the data has '",
+           data_ids[1], "'. Upload metadata that maps ", animal_col,
+           " to these IDs as subject.id.", call. = FALSE)
+    }
+
+    clash <- setdiff(intersect(names(circadian), names(aligned)), keys)
+
+    if (length(clash) > 0L) {
+      names(circadian)[names(circadian) %in% clash] <-
+        paste0(clash, ".circ")
+      notes <- c(notes, paste0(
+        "Circadian columns already in the data were renamed with ",
+        "'.circ': ", paste(clash, collapse = ", "), "."))
+    }
+
+    aligned <- merge_circadian(
+      aligned, circadian,
+      lights_on = config$lights_on,
+      lights_off = config$lights_off,
+      ts_id_col = "subject.id",
+      circadian_id_col = circadian_id_col,
+      circadian_day_col = circadian_day_col,
+      cycle_col = circadian_cycle_col
+    )
+
+    offsets <- attr(aligned, "circadian_offsets")
+    unmatched <- attr(aligned, "unmatched_rows")
+    attr(aligned, "circadian_offsets") <- NULL
+    attr(aligned, "unmatched_rows") <- NULL
+    aligned <- as.data.frame(aligned, stringsAsFactors = FALSE)
+
+    no_circ <- setdiff(data_ids, circ_ids)
+
+    if (length(no_circ) > 0L) {
+      notes <- c(notes, paste0(
+        length(no_circ), " animal(s) have no rows in the circadian ",
+        "file: ", paste(utils::head(no_circ, 10), collapse = ", "),
+        if (length(no_circ) > 10) ", ..." else "", "."))
+    }
+
+    if (unmatched > 0L) {
+      notes <- c(notes, paste0(
+        format(unmatched, big.mark = ","), " hourly row(s) have no ",
+        "matching circadian row."))
+    }
+
+    if (all(c(agreement_outcome, agreement_circadian_col) %in%
+            names(aligned))) {
+      agreement <- mt_circadian_agreement(
+        aligned,
+        outcome = agreement_outcome,
+        circadian_col = agreement_circadian_col,
+        cycle_col = circadian_cycle_col
+      )
+    }
+  }
+
   aligned <- aligned[order(aligned$run_id, aligned[[animal_col]],
                            aligned$exp.min), , drop = FALSE]
   rownames(aligned) <- NULL
 
   # ----------------------------------------------------------
-  # 8. Per-run summary
+  # 9. Per-run summary
   # ----------------------------------------------------------
 
   summary_rows <- lapply(seq_len(nrow(runs)), function(i) {
@@ -521,6 +628,8 @@ mt_import_runs <- function(
       data = aligned,
       runs = do.call(rbind, summary_rows),
       qc_log = qc_log,
+      circadian_agreement = agreement,
+      circadian_offsets = offsets,
       steps = unlist(steps),
       excluded_animals = excluded_animals,
       notes = notes,
@@ -531,10 +640,97 @@ mt_import_runs <- function(
         exclude_values = exclude_values,
         exclude_animals = exclude_animals,
         qc = qc,
+        circadian = !is.null(circadian),
         config = config,
         run_table = runs
       )
     ),
     class = "metabo_import"
   )
+}
+
+
+#' Check a Circadian Merge Against the Hourly Data
+#'
+#' The macro's circadian `Avg_EE` is the mean energy expenditure
+#' over a 12-hour light or dark phase, so after
+#' [merge_circadian()] it should be close to the mean hourly
+#' `kcal_hr_M` of the same phase. Large disagreement in many
+#' phases of a run points to a wrong day offset; in a few
+#' phases, to gaps or exclusions in the macro's minute data.
+#'
+#' @param data Merged data with `run_id`, `subject.id`,
+#'   `exp.phase_day` and the cycle column.
+#' @param outcome Hourly column.
+#' @param circadian_col Circadian 12-hour mean of `outcome`.
+#' @param cycle_col Cycle column (1 = light, 0 = dark).
+#' @param tolerance Relative difference counted as agreement.
+#' @param min_hours Phases with fewer hourly rows (partial
+#'   phases at the start or end of a run) are skipped.
+#'
+#' @return A data frame with one row per run: phases compared,
+#'   the share that agree overall and in light and dark phases,
+#'   and the correlation between the two.
+#'
+#' @export
+
+mt_circadian_agreement <- function(
+    data,
+    outcome = "kcal_hr_M",
+    circadian_col = "Avg_EE",
+    cycle_col = "Cycle",
+    tolerance = 0.10,
+    min_hours = 10
+) {
+
+  needed <- c("run_id", "subject.id", "exp.phase_day", cycle_col,
+              outcome, circadian_col)
+  missing_cols <- setdiff(needed, names(data))
+
+  if (length(missing_cols) > 0L) {
+    stop("Column(s) not found: ", paste(missing_cols, collapse = ", "),
+         ". Run merge_circadian() first.", call. = FALSE)
+  }
+
+  d <- data.frame(
+    run = as.character(data$run_id),
+    phase = paste(data$run_id, data$subject.id, data$exp.phase_day,
+                  data[[cycle_col]]),
+    light = data[[cycle_col]] == 1,
+    hourly = data[[outcome]],
+    circ = data[[circadian_col]],
+    stringsAsFactors = FALSE
+  )
+
+  d <- d[!is.na(d$hourly) & !is.na(d$circ), , drop = FALSE]
+
+  if (nrow(d) == 0L) {
+    return(NULL)
+  }
+
+  phases <- do.call(rbind, lapply(split(d, d$phase), function(p) {
+    data.frame(run = p$run[1], light = p$light[1],
+               hourly = mean(p$hourly), circ = p$circ[1],
+               n = nrow(p), stringsAsFactors = FALSE)
+  }))
+
+  phases <- phases[phases$n >= min_hours, , drop = FALSE]
+  phases$agree <- abs(phases$circ - phases$hourly) /
+    abs(phases$hourly) < tolerance
+
+  out <- do.call(rbind, lapply(split(phases, phases$run), function(p) {
+    data.frame(
+      Run = p$run[1],
+      Phases = nrow(p),
+      Agree_pct = round(100 * mean(p$agree), 1),
+      Light_pct = round(100 * mean(p$agree[p$light]), 1),
+      Dark_pct = round(100 * mean(p$agree[!p$light]), 1),
+      Correlation = if (nrow(p) > 2) round(stats::cor(p$circ, p$hourly), 3)
+                    else NA_real_,
+      stringsAsFactors = FALSE
+    )
+  }))
+
+  rownames(out) <- NULL
+  out
 }

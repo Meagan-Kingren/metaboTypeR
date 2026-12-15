@@ -7,6 +7,15 @@ output: html_document
 
 ## Circadian merge
 
+- The app's Import & align tab takes the macro's circadian summary file
+  (choose its animal, day and cycle columns). It is merged after QC with the
+  start-time renumbering below, and a per-run check compares each 12-hour
+  phase's circadian `Avg_EE` with the mean hourly `kcal_hr_M`, flagging runs
+  below 90% agreement.
+- `mt_import_runs()` gains `circadian` and related arguments and returns
+  `circadian_agreement` and `circadian_offsets`.
+- New `mt_circadian_agreement()` runs the same check on any merged dataset.
+
 - `merge_circadian()` now uses each run's start time to renumber the macro's
   circadian days (`method = "start_time"`, the default). The macro numbers
   days from each file's first timestamp (`N` = dark phase, `N.5` = light phase

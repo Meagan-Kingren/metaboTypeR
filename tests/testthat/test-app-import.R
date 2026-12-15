@@ -337,3 +337,192 @@ testthat::test_that("import tab aligns uploads and hands them to the Data tab", 
     testthat::expect_equal(nrow(current_data()), nrow(imported()$data))
   })
 })
+
+
+# ------------------------------------------------------------
+# Circadian summaries
+# ------------------------------------------------------------
+
+# Circadian table the macro would write for the fixture files:
+# days counted from each file's first lights-on-to-lights-on
+# day, N = dark, N.5 = light, Avg_EE = mean of the phase.
+
+import_circadian <- function(lights_on = 7, lights_off = 19) {
+
+  meta <- import_metadata()
+
+  do.call(rbind, lapply(import_fixture(), function(d) {
+    t <- as.POSIXct(d$DateTime, format = "%m/%d/%y %H:%M", tz = "UTC")
+    h <- as.numeric(format(t, "%H", tz = "UTC"))
+    light <- as.integer(h >= lights_on & h < lights_off)
+    pdate <- as.Date(t - lights_on * 3600, tz = "UTC")
+    day <- as.numeric(pdate - min(pdate)) + 1
+    sid <- meta$subject.id[match(d$Animal, meta$Animal)]
+    a <- stats::aggregate(d$kcal_hr_M,
+                          list(Animal = sid, day = day, Cycle = light),
+                          mean)
+    data.frame(Day = a$day + 0.5 * a$Cycle, Cycle = a$Cycle,
+               Animal = a$Animal, Avg_EE = a$x, Tot_EE = 12 * a$x,
+               Sex = "M", stringsAsFactors = FALSE)
+  }))
+}
+
+
+testthat::test_that("circadian summaries merge with start-time renumbering", {
+
+  imp <- metaboTypeR::mt_import_runs(
+    import_fixture(), import_runs_table(),
+    metadata = import_metadata(), qc = FALSE, config = import_cfg,
+    circadian = import_circadian()
+  )
+
+  d <- imp$data
+
+  testthat::expect_true(all(c("Avg_EE", "Tot_EE", "exp.phase_day",
+                              "Cycle", "file_start") %in% names(d)))
+
+  # Fixture runs start the day after their files begin.
+  testthat::expect_equal(imp$circadian_offsets$offset_days, c(1, 1))
+
+  agr <- imp$circadian_agreement
+  testthat::expect_equal(agr$Run, c("run1", "run2"))
+  testthat::expect_true(all(agr$Agree_pct == 100))
+  testthat::expect_true(all(agr$Correlation > 0.99))
+
+  # Phase means of the merged data equal the circadian values.
+  full <- stats::ave(d$kcal_hr_M,
+                     paste(d$subject.id, d$exp.phase_day, d$Cycle),
+                     FUN = length) == 12
+  pm <- stats::aggregate(
+    cbind(kcal_hr_M, Avg_EE) ~ subject.id + exp.phase_day + Cycle,
+    data = d[full, ], FUN = mean
+  )
+  testthat::expect_equal(pm$Avg_EE, pm$kcal_hr_M, tolerance = 1e-10)
+})
+
+
+testthat::test_that("circadian merge is right after trimming and QC", {
+
+  imp <- metaboTypeR::mt_import_runs(
+    import_fixture(), import_runs_table(),
+    window_hours = c(0, 24),
+    metadata = import_metadata(), config = import_cfg,
+    circadian = import_circadian()
+  )
+
+  testthat::expect_equal(imp$circadian_offsets$offset_days, c(1, 1))
+  testthat::expect_true(all(imp$circadian_agreement$Agree_pct == 100))
+  testthat::expect_true(all(imp$data$exp.phase_day == 1))
+})
+
+
+testthat::test_that("circadian problems are reported clearly", {
+
+  # Without metadata, subject.id is the cage ID and nothing matches.
+  testthat::expect_error(
+    metaboTypeR::mt_import_runs(
+      import_fixture(), import_runs_table(), qc = FALSE,
+      config = import_cfg, circadian = import_circadian()
+    ),
+    "No animal in the circadian file matches"
+  )
+
+  circ <- import_circadian()
+  names(circ)[names(circ) == "Cycle"] <- "Phase"
+  testthat::expect_error(
+    metaboTypeR::mt_import_runs(
+      import_fixture(), import_runs_table(),
+      metadata = import_metadata(), qc = FALSE, config = import_cfg,
+      circadian = circ
+    ),
+    "no column\\(s\\): Cycle"
+  )
+
+  # Animals with no circadian rows are listed.
+  circ <- import_circadian()
+  imp <- metaboTypeR::mt_import_runs(
+    import_fixture(), import_runs_table(),
+    metadata = import_metadata(), qc = FALSE, config = import_cfg,
+    circadian = circ[circ$Animal != "B3", ]
+  )
+  testthat::expect_match(imp$notes, "1 animal\\(s\\) have no rows in the circadian",
+                         all = FALSE)
+})
+
+
+testthat::test_that("agreement flags a merge that is a day off", {
+
+  imp <- metaboTypeR::mt_import_runs(
+    import_fixture(), import_runs_table(),
+    metadata = import_metadata(), qc = FALSE, config = import_cfg,
+    circadian = import_circadian()
+  )
+
+  shifted <- imp$data
+  shifted$Avg_EE <- stats::ave(
+    shifted$Avg_EE, shifted$subject.id, shifted$Cycle,
+    FUN = function(x) c(x[-(1:24)], rep(NA, min(24, length(x))))
+  )
+  shifted$kcal_hr_M <- shifted$kcal_hr_M *
+    (1 + 0.5 * (shifted$exp.phase_day %% 2))
+
+  agr <- metaboTypeR::mt_circadian_agreement(shifted)
+  testthat::expect_true(all(agr$Agree_pct < 90))
+
+  testthat::expect_error(
+    metaboTypeR::mt_circadian_agreement(imp$data[, c("run_id", "Avg_EE")]),
+    "Run merge_circadian"
+  )
+})
+
+
+testthat::test_that("import tab merges an uploaded circadian file", {
+
+  dir <- tempfile()
+  dir.create(dir)
+  files <- import_fixture()
+  paths <- file.path(dir, names(files))
+  for (i in seq_along(files)) {
+    utils::write.csv(files[[i]], paths[i], row.names = FALSE)
+  }
+  meta_path <- file.path(dir, "meta.csv")
+  utils::write.csv(import_metadata(), meta_path, row.names = FALSE)
+  circ_path <- file.path(dir, "circ.csv")
+  utils::write.csv(import_circadian(), circ_path, row.names = FALSE)
+
+  upload <- function(path) {
+    data.frame(name = basename(path), size = 1, type = "text/csv",
+               datapath = path, stringsAsFactors = FALSE)
+  }
+
+  shiny::testServer(metaboTypeR:::app_server, {
+
+    session$setInputs(
+      macro_files = data.frame(name = names(files), size = 1,
+                               type = "text/csv", datapath = paths,
+                               stringsAsFactors = FALSE),
+      metadata_file = upload(meta_path),
+      circadian_file = upload(circ_path),
+      imp_animal_col = "Animal", meta_id_col = "Animal",
+      circ_id_col = "Animal", circ_day_col = "Day",
+      circ_cycle_col = "Cycle",
+      run_label_1 = "run1", run_dt_1 = "DateTime",
+      run_start_1 = "2023-06-27 07:30",
+      run_label_2 = "run2", run_dt_2 = "DateTime",
+      run_start_2 = "2023-08-03 07:30",
+      win_start = 0, win_end = NA, excl_col = "",
+      excl_values = NULL, excl_animals = NULL,
+      do_qc = FALSE, lights_on = 7, lights_off = 19,
+      rer_min = 0.6, rer_max = 1.2, max_food_event = 1,
+      max_water_event = 1, max_bodymass = 50,
+      bodymass_deviation = 0.05
+    )
+
+    session$setInputs(build = 1)
+
+    testthat::expect_s3_class(imported(), "metabo_import")
+    testthat::expect_true("Avg_EE" %in% names(imported()$data))
+    testthat::expect_true(
+      all(imported()$circadian_agreement$Agree_pct == 100))
+  })
+})

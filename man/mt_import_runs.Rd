@@ -15,7 +15,13 @@ mt_import_runs(
   exclude_values = character(),
   exclude_animals = character(),
   qc = TRUE,
-  config
+  config,
+  circadian = NULL,
+  circadian_id_col = "Animal",
+  circadian_day_col = "Day",
+  circadian_cycle_col = "Cycle",
+  agreement_outcome = "kcal_hr_M",
+  agreement_circadian_col = "Avg_EE"
 )
 }
 \arguments{
@@ -48,11 +54,31 @@ for no limit on either side.}
 
 \item{config}{A \code{\link[=metabo_config]{metabo_config()}} object. Required: it sets
 the light schedule and the QC thresholds.}
+
+\item{circadian}{Optional circadian summary data frame from
+the macro, with one row per animal, \code{Day} and \code{Cycle}.}
+
+\item{circadian_id_col}{Animal identifier in \code{circadian}. It
+is matched to \code{subject.id} in the data, so metadata that
+supplies \code{subject.id} is usually needed.}
+
+\item{circadian_day_col}{Day column in \code{circadian}.}
+
+\item{circadian_cycle_col}{Cycle column in \code{circadian}
+(1 = light, 0 = dark).}
+
+\item{agreement_outcome}{Hourly column compared with
+\code{agreement_circadian_col} in the agreement check.}
+
+\item{agreement_circadian_col}{Circadian column holding the
+12-hour mean of \code{agreement_outcome}.}
 }
 \value{
 A list with \code{data} (the aligned data frame),
 \code{runs} (a per-run summary), \code{qc_log}, \code{steps} (rows kept
-after each step) and \code{notes} (messages for the user).
+after each step), \code{circadian_agreement} (per-run check, or
+\code{NULL}), \code{circadian_offsets} and \code{notes} (messages for the
+user).
 }
 \description{
 Combine macro-processed Promethion files from several runs,
@@ -71,6 +97,10 @@ and \code{exp.day} from each run's start time.
 \item \code{\link[=add_metadata]{add_metadata()}} joins the metadata table, if given.
 \item Excluded groups and animals are removed.
 \item \code{\link[=assign_circadian]{assign_circadian()}} and, if \code{qc = TRUE}, \code{\link[=run_qc]{run_qc()}}.
+\item If \code{circadian} is given, \code{\link[=merge_circadian]{merge_circadian()}} joins the
+macro's 12-hour summaries, renumbered from each run's
+start time, and \code{\link[=mt_circadian_agreement]{mt_circadian_agreement()}} checks the
+match per run.
 }
 
 QC runs after trimming, so cumulative QC variables (for

@@ -54,6 +54,34 @@ app_import_server <- function(input, output, session) {
     )
   })
 
+  circadian <- shiny::reactive({
+    if (is.null(input$circadian_file)) return(NULL)
+    tryCatch(
+      utils::read.csv(input$circadian_file$datapath, check.names = FALSE,
+                      stringsAsFactors = FALSE,
+                      fileEncoding = "UTF-8-BOM"),
+      error = function(e) NULL
+    )
+  })
+
+  shiny::observeEvent(circadian(), {
+    cols <- names(circadian())
+    cols <- cols[nzchar(cols)]
+    shiny::updateSelectInput(
+      session, "circ_id_col", choices = cols,
+      selected = app_guess_column(cols, c("Animal", "animal",
+                                          "subject.id", "ID"))
+    )
+    shiny::updateSelectInput(
+      session, "circ_day_col", choices = cols,
+      selected = app_guess_column(cols, c("Day", "day", "exp.day"))
+    )
+    shiny::updateSelectInput(
+      session, "circ_cycle_col", choices = cols,
+      selected = app_guess_column(cols, c("Cycle", "cycle"))
+    )
+  })
+
   output$import_intro <- shiny::renderUI({
     if (is.null(input$macro_files)) {
       return(shiny::div(
@@ -271,6 +299,10 @@ app_import_server <- function(input, output, session) {
           exclude_values = as.character(input$excl_values),
           exclude_animals = as.character(input$excl_animals),
           qc = isTRUE(input$do_qc),
+          circadian = circadian(),
+          circadian_id_col = input$circ_id_col %||% "Animal",
+          circadian_day_col = input$circ_day_col %||% "Day",
+          circadian_cycle_col = input$circ_cycle_col %||% "Cycle",
           config = metabo_config(
             lights_on = input$lights_on,
             lights_off = input$lights_off,
@@ -376,6 +408,33 @@ app_import_server <- function(input, output, session) {
           )
         )
       ),
+      if (!is.null(imp$circadian_agreement)) {
+        agr <- imp$circadian_agreement
+        weak <- agr$Run[agr$Agree_pct < 90]
+        bslib::card(
+          bslib::card_header("Circadian merge check"),
+          if (length(weak)) {
+            shiny::div(
+              class = "alert alert-warning small mb-2",
+              shiny::strong("Check: "),
+              paste(weak, collapse = ", "),
+              if (length(weak) == 1) " has" else " have",
+              " fewer than 90% of 12-hour phases where the circadian",
+              " Avg_EE matches the hourly data."
+            )
+          },
+          shiny::div(style = "overflow-x: auto;",
+                     shiny::tableOutput("circ_agreement")),
+          shiny::helpText(
+            "For each 12-hour phase, the macro's Avg_EE is compared with",
+            "the mean hourly kcal_hr_M (agreement = within 10%). Low",
+            "agreement in most phases of a run suggests a wrong start",
+            "time; in a few phases, gaps or exclusions in the macro's",
+            "minute data. Day offset = days between the file's first",
+            "day and the start day."
+          )
+        )
+      },
       bslib::card(
         bslib::card_header("Download"),
         shiny::div(
@@ -420,6 +479,26 @@ app_import_server <- function(input, output, session) {
     names(log) <- c("Variable", "Removed", "Total", "%")
     log
   }, striped = TRUE, spacing = "s", digits = 2)
+
+  output$circ_agreement <- shiny::renderTable({
+    imp <- imported()
+    shiny::req(imp$circadian_agreement)
+    agr <- imp$circadian_agreement
+    off <- imp$circadian_offsets
+    pct <- function(x) ifelse(is.na(x), "", sprintf("%.1f", x))
+    data.frame(
+      Run = agr$Run,
+      Phases = as.integer(agr$Phases),
+      `Agree %` = pct(agr$Agree_pct),
+      `Light %` = pct(agr$Light_pct),
+      `Dark %` = pct(agr$Dark_pct),
+      Correlation = ifelse(is.na(agr$Correlation), "",
+                           sprintf("%.3f", agr$Correlation)),
+      `Day offset` = as.integer(off$offset_days[match(agr$Run, off$run)]),
+      check.names = FALSE,
+      stringsAsFactors = FALSE
+    )
+  }, striped = TRUE, spacing = "s", align = "lrrrrrr")
 
   output$dl_aligned_csv <- shiny::downloadHandler(
     filename = function() "metaboTypeR_aligned.csv",
