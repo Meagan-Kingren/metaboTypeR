@@ -5,6 +5,26 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Outcomes
+
+- New **Outcomes** tab: energy expenditure (TEE, mean EE, REE, basal EE, AEE),
+  RER, water vapor loss, feeding, drinking, movement and body mass, per
+  light/dark phase or per day, with time-course and per-animal plots and a
+  mixed-model group comparison (random intercept per animal; group factors x
+  light/dark; experimental day; body mass as a covariate for energy outcomes).
+  Results: type III ANOVA, body-mass-adjusted means and Tukey-adjusted
+  pairwise differences, all downloadable.
+- Definitions follow the Sable Systems Data Analysis Guide: TEE = `Tot_EE`,
+  REE = `QR_EE_30`, basal EE = `R_EE_30`, AEE = `QA_EE_15`.
+- New `mt_outcome_catalog()`, `mt_phase_table()`, `mt_daily_table()` and
+  `mt_compare_outcome()`.
+- Food and water intake amounts default to the QC'd hourly data. The macro's
+  event-detected totals are shown as bouts x bout size, because in some
+  exports `UptakeA_Sum` holds the bout count (burn run 3).
+- Body mass adjustments use the hourly QC'd body mass; the phase table warns
+  when the macro's `BodyMass_g` disagrees with it (burn run 3: 100x).
+- The app's driver tabs are now "4. Drivers" and "5. Driver results".
+
 ## Circadian merge
 
 - The app's Import & align tab takes the macro's circadian summary file

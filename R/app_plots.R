@@ -7,7 +7,8 @@
 
 utils::globalVariables(
   c("Step", "R2", "Gain", "Label", "Variable", "Percent",
-    "Shapley_R2", "Fill", "hour", "value", "xmin", "xmax")
+    "Shapley_R2", "Fill", "hour", "value", "xmin", "xmax",
+    "exp.phase_day", "Group", "se", "Mean", "lower.CL", "upper.CL")
 )
 
 app_colors <- c(
@@ -140,4 +141,129 @@ app_plot_timeline <- function(data, variable, by = "run_id",
     ggplot2::theme_minimal(base_size = 13) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
+}
+
+
+# ------------------------------------------------------------
+# Outcomes tab
+# ------------------------------------------------------------
+
+wrap_label <- function(x, width = 30) {
+  paste(strwrap(x, width), collapse = "\n")
+}
+
+outcome_group_label <- function(table, factors) {
+  if (length(factors) == 1L) {
+    as.character(table[[factors]])
+  } else {
+    do.call(paste, c(lapply(factors, function(f) table[[f]]),
+                     sep = " / "))
+  }
+}
+
+outcome_plot_data <- function(table, outcome, factors, day_range) {
+  d <- as.data.frame(table, stringsAsFactors = FALSE)
+  if ("Full" %in% names(d)) d <- d[d$Full, , drop = FALSE]
+  if (!is.null(day_range)) {
+    d <- d[d$exp.phase_day >= day_range[1] &
+             d$exp.phase_day <= day_range[2], , drop = FALSE]
+  }
+  d <- d[!is.na(d[[outcome]]) &
+           stats::complete.cases(d[, factors, drop = FALSE]), ,
+         drop = FALSE]
+  d$Group <- outcome_group_label(d, factors)
+  d$value <- d[[outcome]]
+  d
+}
+
+
+app_plot_outcome_time <- function(table, outcome, factors, label,
+                                  day_range = NULL) {
+
+  d <- outcome_plot_data(table, outcome, factors, day_range)
+  if (!nrow(d)) return(NULL)
+
+  by <- c("Group", "exp.phase_day", if ("Phase" %in% names(d)) "Phase")
+  m <- stats::aggregate(value ~ ., data = d[, c(by, "value")],
+                        FUN = function(x) c(mean = mean(x),
+                                            se = stats::sd(x) /
+                                              sqrt(length(x))))
+  m <- data.frame(m[, by, drop = FALSE], mean = m$value[, "mean"],
+                  se = m$value[, "se"])
+  m$se[is.na(m$se)] <- 0
+
+  p <- ggplot2::ggplot(m, ggplot2::aes(x = exp.phase_day, y = mean,
+                                       colour = Group, fill = Group)) +
+    ggplot2::geom_ribbon(ggplot2::aes(ymin = mean - se, ymax = mean + se),
+                         alpha = 0.15, colour = NA) +
+    ggplot2::geom_line(linewidth = 0.7) +
+    ggplot2::geom_point(size = 1.4) +
+    ggplot2::labs(x = "Experimental day", y = wrap_label(label),
+                  colour = NULL, fill = NULL) +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(legend.position = "bottom",
+                   panel.grid.minor = ggplot2::element_blank())
+
+  if ("Phase" %in% names(m)) {
+    p <- p + ggplot2::facet_wrap(~ Phase)
+  }
+
+  p
+}
+
+
+app_plot_outcome_animals <- function(table, outcome, factors, label,
+                                     day_range = NULL) {
+
+  d <- outcome_plot_data(table, outcome, factors, day_range)
+  if (!nrow(d)) return(NULL)
+
+  subject <- attr(table, "subject_var")
+  by <- c(subject, "Group", if ("Phase" %in% names(d)) "Phase")
+  a <- stats::aggregate(d$value, d[, by, drop = FALSE], mean)
+  names(a)[ncol(a)] <- "value"
+
+  p <- ggplot2::ggplot(a, ggplot2::aes(x = Group, y = value,
+                                       colour = Group)) +
+    ggplot2::geom_boxplot(outlier.shape = NA, width = 0.55,
+                          colour = "grey45") +
+    ggplot2::geom_jitter(width = 0.12, height = 0, size = 1.8,
+                         alpha = 0.8) +
+    ggplot2::labs(x = NULL, y = wrap_label(label)) +
+    ggplot2::guides(colour = "none") +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 30,
+                                                       hjust = 1),
+                   panel.grid.minor = ggplot2::element_blank())
+
+  if ("Phase" %in% names(a)) {
+    p <- p + ggplot2::facet_wrap(~ Phase)
+  }
+
+  p
+}
+
+
+app_plot_emmeans <- function(comparison, label) {
+
+  e <- comparison$emmeans
+  e$Group <- outcome_group_label(e, comparison$factors)
+
+  p <- ggplot2::ggplot(e, ggplot2::aes(x = Group, y = Mean,
+                                       colour = Group)) +
+    ggplot2::geom_pointrange(ggplot2::aes(ymin = lower.CL,
+                                          ymax = upper.CL),
+                             size = 0.5) +
+    ggplot2::labs(x = NULL, y = wrap_label(label)) +
+    ggplot2::guides(colour = "none") +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 30,
+                                                       hjust = 1),
+                   panel.grid.minor = ggplot2::element_blank())
+
+  if ("Phase" %in% names(e)) {
+    p <- p + ggplot2::facet_wrap(~ Phase)
+  }
+
+  p
 }
