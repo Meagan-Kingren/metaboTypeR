@@ -18,12 +18,14 @@ app_ui <- function() {
     theme = theme,
     fillable = FALSE,
 
+    app_import_ui(),
+
     # ----------------------------------------------------------
-    # 1. Data
+    # 2. Data
     # ----------------------------------------------------------
 
     bslib::nav_panel(
-      "1. Data",
+      "2. Data",
       value = "data",
       bslib::layout_sidebar(
         sidebar = bslib::sidebar(
@@ -31,8 +33,15 @@ app_ui <- function() {
           shiny::radioButtons(
             "source", "Data source",
             choices = c("Simulated demo data" = "demo",
-                        "Upload my data" = "upload"),
+                        "Imported in step 1" = "imported",
+                        "Upload processed data" = "upload"),
             selected = "demo"
+          ),
+          shiny::conditionalPanel(
+            "input.source == 'imported'",
+            shiny::helpText(
+              "Uses the aligned, QC'd data from the Import & align tab."
+            )
           ),
           shiny::conditionalPanel(
             "input.source == 'upload'",
@@ -83,7 +92,7 @@ app_ui <- function() {
     # ----------------------------------------------------------
 
     bslib::nav_panel(
-      "2. Model",
+      "3. Model",
       value = "model",
       bslib::layout_columns(
         col_widths = c(7, 5),
@@ -173,7 +182,7 @@ app_ui <- function() {
     # ----------------------------------------------------------
 
     bslib::nav_panel(
-      "3. Results",
+      "4. Results",
       value = "results",
       shiny::uiOutput("results_body")
     ),

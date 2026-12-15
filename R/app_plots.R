@@ -7,7 +7,7 @@
 
 utils::globalVariables(
   c("Step", "R2", "Gain", "Label", "Variable", "Percent",
-    "Shapley_R2", "Fill")
+    "Shapley_R2", "Fill", "hour", "value", "xmin", "xmax")
 )
 
 app_colors <- c(
@@ -79,5 +79,65 @@ app_plot_partition <- function(result, analysis_name) {
     ggplot2::labs(x = "Shapley share of marginal R\u00b2", y = NULL) +
     ggplot2::theme_minimal(base_size = 14) +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
+                   panel.grid.minor = ggplot2::element_blank())
+}
+
+
+# Mean of a variable per experimental hour, one line per run
+# or group, with dark phases shaded. Used to check alignment.
+
+app_plot_timeline <- function(data, variable, by = "run_id",
+                              lights_on = 7, lights_off = 19) {
+
+  if (!variable %in% names(data) || !by %in% names(data)) {
+    return(NULL)
+  }
+
+  d <- data.frame(
+    hour = floor(data$exp.hour),
+    value = data[[variable]],
+    by = as.character(data[[by]]),
+    dark = if ("LightDark" %in% names(data)) {
+      as.character(data$LightDark) == "Dark"
+    } else NA,
+    stringsAsFactors = FALSE
+  )
+
+  means <- stats::aggregate(value ~ hour + by, data = d, FUN = mean,
+                            na.action = stats::na.omit)
+
+  bands <- NULL
+
+  if (!all(is.na(d$dark))) {
+    dark_hours <- stats::aggregate(dark ~ hour, data = d, FUN = mean)
+    dark_hours <- dark_hours$hour[dark_hours$dark > 0.5]
+    if (length(dark_hours)) {
+      breaks <- c(0, which(diff(dark_hours) > 1), length(dark_hours))
+      bands <- data.frame(
+        xmin = dark_hours[breaks[-length(breaks)] + 1],
+        xmax = dark_hours[breaks[-1]] + 1
+      )
+    }
+  }
+
+  p <- ggplot2::ggplot(means, ggplot2::aes(x = hour, y = value,
+                                           colour = by))
+
+  if (!is.null(bands)) {
+    p <- p + ggplot2::geom_rect(
+      data = bands, inherit.aes = FALSE,
+      ggplot2::aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf),
+      fill = "grey85", alpha = 0.6
+    )
+  }
+
+  p +
+    ggplot2::geom_line(linewidth = 0.6) +
+    ggplot2::scale_x_continuous(
+      breaks = seq(0, max(means$hour, 24) + 24, by = 24)
+    ) +
+    ggplot2::labs(x = "Experimental hour", y = variable, colour = NULL) +
+    ggplot2::theme_minimal(base_size = 13) +
+    ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 }

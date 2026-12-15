@@ -13,8 +13,18 @@ app_server <- function(input, output, session) {
 
   demo_data <- mt_example_attribution_data()
 
+  imported <- app_import_server(input, output, session)
+
+  shiny::observeEvent(input$use_import, {
+    shiny::updateRadioButtons(session, "source", selected = "imported")
+    bslib::nav_select("nav", "data", session = session)
+  })
+
   raw_data <- shiny::reactive({
-    if (identical(input$source, "upload")) {
+    if (identical(input$source, "imported")) {
+      shiny::req(imported())
+      imported()$data
+    } else if (identical(input$source, "upload")) {
       shiny::req(input$file)
       app_read_upload(input$file$datapath, input$file$name)
     } else {
@@ -40,6 +50,10 @@ app_server <- function(input, output, session) {
   })
 
   output$data_status <- shiny::renderUI({
+    if (identical(input$source, "imported") && is.null(imported())) {
+      return(shiny::div(class = "alert alert-info",
+                        "Nothing imported yet: use the Import & align tab."))
+    }
     if (identical(input$source, "upload") && is.null(input$file)) {
       return(shiny::div(class = "alert alert-info",
                         "Choose a file to upload."))
@@ -98,8 +112,12 @@ app_server <- function(input, output, session) {
       cols
     )
 
+    # Prefer per-bin QC events over cumulative totals: they do
+    # not depend on where each animal's series starts.
     mechanisms <- if (is_demo) {
       c("Food_g", "Activity_m", "BodyMass_g")
+    } else if (all(c("Food_event", "PedMeters_event") %in% cols)) {
+      intersect(c("Food_event", "BodyMass_QC", "PedMeters_event"), cols)
     } else {
       intersect(c("Food_QC", "BodyMass_QC", "PedMeters_QC"), cols)
     }
@@ -258,7 +276,7 @@ app_server <- function(input, output, session) {
     if (is.null(r)) {
       return(shiny::div(
         class = "alert alert-info mt-3",
-        "Set up the model on the Model tab and press Run attribution."
+        "Set up the model on the 3. Model tab and press Run attribution."
       ))
     }
 

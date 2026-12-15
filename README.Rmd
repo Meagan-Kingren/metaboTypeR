@@ -180,17 +180,23 @@ library(metaboTypeR)
 launch_metaboTypeR()
 ```
 
-1. **Data**: upload processed, QC'd data with one row per animal per time bin
+1. **Import & align**: upload the macro output files, one per run. Give each
+   file its timestamp column and start time (or upload a table of
+   `run_id, start_time`). Each run's start becomes hour 0, so runs recorded on
+   different dates share one experimental timeline. Optionally trim to a time
+   window, add metadata, exclude groups or animals, and run QC.
+2. **Data**: use the imported dataset, upload already-processed data
    (.csv, .tsv or .rds), or try the simulated demo dataset.
-2. **Model**: choose the outcome, then sort variables into *Adjust for*
+3. **Model**: choose the outcome, then sort variables into *Adjust for*
    (for example sex and day), *Experimental drivers* (for example injury and
    housing temperature) and *Physiological mechanisms* (for example food
    intake, body mass and activity).
-3. **Results**: see how much variance the drivers add, how much the mechanisms
+4. **Results**: see how much variance the drivers add, how much the mechanisms
    add beyond the drivers, which variables account for each gain, and the
    stability diagnostics. Download tables and the full analysis object.
 
-The same workflow is available from code with `mt_run_driver_workflow()`.
+The same steps are available from code with `mt_import_runs()` and
+`mt_run_driver_workflow()`.
 
 ## Core Functions
 
