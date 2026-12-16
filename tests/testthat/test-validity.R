@@ -216,9 +216,60 @@ testthat::test_that("body composition is matched and checked", {
   testthat::expect_error(
     metaboTypeR::mt_add_body_composition(
       data, data.frame(Animal = "1_1", weight = 25)), "No lean or fat mass")
+  # a wrong ID column falls back to the column that matches
+  guessed <- metaboTypeR::mt_add_body_composition(data, by_cage,
+                                                  id_col = "Mouse")
+  testthat::expect_equal(guessed$LeanMass_g, out$LeanMass_g)
+  testthat::expect_match(attr(guessed, "body_composition_notes"),
+                         "using column 'Animal'", all = FALSE)
   testthat::expect_error(
-    metaboTypeR::mt_add_body_composition(data, by_cage, id_col = "Mouse"),
-    "no column 'Mouse'")
+    metaboTypeR::mt_add_body_composition(
+      data, data.frame(Mouse = c("x", "y"), lean_g = 1:2)),
+    "matches the animal IDs")
+})
+
+
+testthat::test_that("DEXA exports with two header rows are read", {
+
+  path <- tempfile(fileext = ".csv")
+  writeLines(c(
+    ",,,Body Mass,,% Fat,,Fat (g),,Lean (g),",
+    "Animal #,Sex,Group,Pre,Post,Pre,Post,Pre,Post,Pre,Post",
+    "3414,M,Sham,18.8,22.0,16.3,15.9,3.03,3.45,15.5,18.2",
+    "3425,M,Sham,26.9,30.5,16.5,16.8,4.37,5.06,22.2,25.1",
+    ",,,,,,,,,,"
+  ), path)
+
+  bc <- metaboTypeR::mt_read_body_composition(path)
+  testthat::expect_equal(nrow(bc), 2)
+  testthat::expect_equal(names(bc)[1:5], c("Animal #", "Sex", "Group",
+                                           "Body Mass Pre",
+                                           "Body Mass Post"))
+  testthat::expect_true(all(c("Lean (g) Pre", "Fat (g) Post") %in%
+                              names(bc)))
+  testthat::expect_equal(attr(bc, "timepoints"), c("Pre", "Post"))
+  testthat::expect_type(bc$`Lean (g) Pre`, "double")
+
+  # grams, not percentages, and the baseline timepoint
+  g <- metaboTypeR:::guess_body_composition_cols(bc)
+  testthat::expect_equal(unname(g), c("Lean (g) Pre", "Fat (g) Pre"))
+  g2 <- metaboTypeR:::guess_body_composition_cols(bc, timepoint = "Post")
+  testthat::expect_equal(unname(g2), c("Lean (g) Post", "Fat (g) Post"))
+
+  # linked to subject.id through "Animal #"
+  data <- data.frame(Animal = c("1_1", "1_1", "1_5"),
+                     subject.id = c("3414", "3414", "3425"))
+  out <- metaboTypeR::mt_add_body_composition(data, bc,
+                                              id_col = "Animal #")
+  testthat::expect_equal(out$LeanMass_g, c(15.5, 15.5, 22.2))
+  testthat::expect_equal(out$FatMass_g, c(3.03, 3.03, 4.37))
+
+  # a single header row is read as it is
+  path2 <- tempfile(fileext = ".csv")
+  writeLines(c("Animal,lean_g,fat_g", "1_1,20,3", "1_2,21,4"), path2)
+  bc2 <- metaboTypeR::mt_read_body_composition(path2)
+  testthat::expect_equal(names(bc2), c("Animal", "lean_g", "fat_g"))
+  testthat::expect_equal(bc2$lean_g, c(20, 21))
 })
 
 

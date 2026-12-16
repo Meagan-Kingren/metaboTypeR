@@ -27,8 +27,25 @@ output: html_document
 - **Thermoregulatory cost.** New `mt_thermoregulatory_cost()` estimates the
   extra EE at the cooler housing temperature (cooler minus warmer, within each
   group and phase), in kcal and as a percentage.
+- **DEXA exports.** New `mt_read_body_composition()` reads body composition
+  files with two header rows (a measure such as "Lean (g)" spanning "Pre" and
+  "Post" columns) into names like "Lean (g) Pre". The Import tab uses it for
+  uploads. Lean and fat columns are guessed in grams (not %) at the baseline
+  timepoint ("Pre"); `mt_add_body_composition()` gains `timepoint`. If the ID
+  column is missing or matches nothing, the column whose values match the
+  animal IDs or subject.id is used, with a note. Body composition is now
+  joined after exclusions, so match counts cover the analysed animals.
+- **Burn DEXA.** Pre-scan lean and fat mass for 61 of 62 analysed animals
+  (3613 has no scan), added as `validation/burn/raw_data/burn_dexa.csv`.
+  Adjusting for lean mass instead of hourly body mass: TEE injury p 0.011 ->
+  0.020, REE 0.002 -> 0.007, and the unequal-slopes warning for REE with body
+  mass (p = 0.010) is gone with lean mass (p = 0.13).
 - **EE components tab** with Decomposition, Thermoregulatory cost and Energy
   balance sections.
+- With TD.95092 (3.8 kcal/g), burn-study animals average +6 kcal/day of
+  balance but gain only 0.17 g/day, and balance does not track mass change
+  across animals: intake is probably overestimated (spillage). Run 5 eats
+  about half as much food as the other runs (2.3 vs 4.1-4.4 g/day).
 - In the burn data, resting EE from the decomposition is higher after burn
   (p < 0.001) and at RT (p = 0.01, confounded with run); RT raises daily TEE
   by about 2.8 kcal (38%) in both burn and sham.

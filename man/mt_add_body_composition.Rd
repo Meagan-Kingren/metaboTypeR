@@ -10,7 +10,8 @@ mt_add_body_composition(
   data_id = "Animal",
   id_col = "Animal",
   lean_col = NULL,
-  fat_col = NULL
+  fat_col = NULL,
+  timepoint = NULL
 )
 }
 \arguments{
@@ -20,11 +21,19 @@ mt_add_body_composition(
 
 \item{data_id}{Animal identifier in \code{data}.}
 
-\item{id_col}{Animal identifier in \code{body_composition}. If it
-does not match \code{data_id} values, \code{subject.id} is tried.}
+\item{id_col}{Animal identifier in \code{body_composition}. Values
+are matched to \code{data_id} or to \code{subject.id}, whichever fits
+better. If the column is missing or nothing matches, the
+column whose values best match is used.}
 
 \item{lean_col, fat_col}{Lean and fat mass columns (grams).
-Guessed from the column names when \code{NULL}.}
+Guessed from the column names when \code{NULL}: percentage
+columns are skipped, and a baseline timepoint is preferred.}
+
+\item{timepoint}{Timepoint label to prefer when guessing
+columns (e.g. \code{"Pre"}); by default "Pre"/"baseline".
+Files with two header rows are read with
+\code{\link[=mt_read_body_composition]{mt_read_body_composition()}}.}
 }
 \value{
 \code{data} with \code{LeanMass_g} and/or \code{FatMass_g}.

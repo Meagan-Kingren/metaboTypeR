@@ -56,12 +56,8 @@ app_import_server <- function(input, output, session) {
 
   body_comp <- shiny::reactive({
     if (is.null(input$bodycomp_file)) return(NULL)
-    tryCatch(
-      utils::read.csv(input$bodycomp_file$datapath, check.names = FALSE,
-                      stringsAsFactors = FALSE,
-                      fileEncoding = "UTF-8-BOM"),
-      error = function(e) NULL
-    )
+    tryCatch(mt_read_body_composition(input$bodycomp_file$datapath),
+             error = function(e) NULL)
   })
 
   shiny::observeEvent(body_comp(), {
@@ -70,8 +66,16 @@ app_import_server <- function(input, output, session) {
     guess <- guess_body_composition_cols(bc)
     shiny::updateSelectInput(
       session, "bc_id_col", choices = cols,
-      selected = app_guess_column(cols, c("Animal", "animal", "subject.id",
-                                          "ID", "Mouse"))
+      selected = {
+        id <- app_guess_column(cols, c("Animal", "animal", "subject.id",
+                                       "Animal #", "Animal ID", "ID",
+                                       "Mouse"))
+        if (!nzchar(id)) {
+          id <- grep("animal|mouse|subject|^id", cols, value = TRUE,
+                     ignore.case = TRUE)[1]
+        }
+        id
+      }
     )
     shiny::updateSelectInput(session, "bc_lean_col",
                              choices = c("(none)" = "", cols),

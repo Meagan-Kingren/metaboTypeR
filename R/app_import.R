@@ -480,35 +480,6 @@ mt_import_runs <- function(
     }
   }
 
-  # ----------------------------------------------------------
-  # 5b. Body composition (lean and fat mass)
-  # ----------------------------------------------------------
-
-  if (!is.null(body_composition)) {
-    aligned <- mt_add_body_composition(
-      aligned, body_composition, data_id = animal_col,
-      id_col = body_composition_id, lean_col = lean_col, fat_col = fat_col
-    )
-    notes <- c(notes, attr(aligned, "body_composition_notes"))
-    attr(aligned, "body_composition_notes") <- NULL
-  } else if (!is.null(metadata) &&
-             !any(c("LeanMass_g", "FatMass_g") %in% names(aligned))) {
-    guess <- guess_body_composition_cols(metadata)
-    if (nzchar(guess[["lean"]]) && guess[["lean"]] %in% names(aligned)) {
-      aligned$LeanMass_g <- as.numeric(aligned[[guess[["lean"]]]])
-    }
-    if (nzchar(guess[["fat"]]) && guess[["fat"]] %in% names(aligned)) {
-      aligned$FatMass_g <- as.numeric(aligned[[guess[["fat"]]]])
-    }
-    used <- guess[nzchar(guess) & guess %in% names(aligned)]
-    if (length(used)) {
-      notes <- c(notes, paste0(
-        "Body composition from metadata: ",
-        paste0(names(used), " mass from '", used, "'", collapse = " and "),
-        "."))
-    }
-  }
-
   if (!"subject.id" %in% names(aligned)) {
     aligned$subject.id <- aligned[[animal_col]]
     notes <- c(notes, paste0(
@@ -549,6 +520,36 @@ mt_import_runs <- function(
 
   if (nrow(aligned) == 0L) {
     stop("Every animal was excluded.", call. = FALSE)
+  }
+
+  # ----------------------------------------------------------
+  # 6a. Body composition (lean and fat mass), after exclusions
+  #     so the match count covers the analysed animals
+  # ----------------------------------------------------------
+
+  if (!is.null(body_composition)) {
+    aligned <- mt_add_body_composition(
+      aligned, body_composition, data_id = animal_col,
+      id_col = body_composition_id, lean_col = lean_col, fat_col = fat_col
+    )
+    notes <- c(notes, attr(aligned, "body_composition_notes"))
+    attr(aligned, "body_composition_notes") <- NULL
+  } else if (!is.null(metadata) &&
+             !any(c("LeanMass_g", "FatMass_g") %in% names(aligned))) {
+    guess <- guess_body_composition_cols(metadata)
+    if (nzchar(guess[["lean"]]) && guess[["lean"]] %in% names(aligned)) {
+      aligned$LeanMass_g <- as.numeric(aligned[[guess[["lean"]]]])
+    }
+    if (nzchar(guess[["fat"]]) && guess[["fat"]] %in% names(aligned)) {
+      aligned$FatMass_g <- as.numeric(aligned[[guess[["fat"]]]])
+    }
+    used <- guess[nzchar(guess) & guess %in% names(aligned)]
+    if (length(used)) {
+      notes <- c(notes, paste0(
+        "Body composition from metadata: ",
+        paste0(names(used), " mass from '", used, "'", collapse = " and "),
+        "."))
+    }
   }
 
   # ----------------------------------------------------------

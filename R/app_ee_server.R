@@ -428,8 +428,17 @@ app_ee_server <- function(input, output, session, current_data,
     r <- eb_result()
     shiny::req(is.null(r$error))
     expected <- 1 / 9.4
+    mean_eb <- mean(r$animals$EnergyBalance, na.rm = TRUE)
+    mean_dm <- mean(r$animals$MassChange, na.rm = TRUE)
     shiny::div(
       class = "small",
+      shiny::p(sprintf(
+        "On average animals were %s by %.1f kcal/day and %s %.2f g/day.",
+        if (mean_eb >= 0) "in surplus" else "in deficit", abs(mean_eb),
+        if (mean_dm >= 0) "gained" else "lost", abs(mean_dm)),
+        if (mean_eb > 1 && mean_dm > 0) sprintf(
+          " Storing %.1f kcal/day as tissue would need roughly %.2f-%.2f g/day of gain (fat to lean), so intake looks too high or EE too low.",
+          mean_eb, mean_eb / 9.4, mean_eb / 1.5)),
       shiny::p(sprintf(
         "Across %d animals, each extra kcal/day of balance went with %.4f g/day of mass change (95%% CI %.4f to %.4f; r = %.2f).",
         r$n, r$slope, r$slope_ci[1], r$slope_ci[2], r$r)),

@@ -59,7 +59,10 @@ app_import_ui <- function() {
             ),
             shiny::helpText(
               "One row per animal, e.g. a DEXA or EchoMRI scan before the",
-              "experiment. Matched on the animal column or subject.id.",
+              "experiment. Exports with two header rows (measure, then",
+              "Pre/Post) are read as e.g. 'Lean (g) Pre'; the Pre",
+              "columns are picked by default. Matched on the animal",
+              "column or subject.id.",
               "Lean/fat mass columns in the metadata file are used if no",
               "file is given. Energy expenditure is then adjusted for lean",
               "mass by default."
