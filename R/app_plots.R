@@ -9,7 +9,8 @@ utils::globalVariables(
   c("Step", "R2", "Gain", "Label", "Variable", "Percent",
     "Shapley_R2", "Fill", "hour", "value", "xmin", "xmax",
     "exp.phase_day", "Group", "se", "Mean", "lower.CL", "upper.CL",
-    "ZT", "Day", "SE")
+    "ZT", "Day", "SE", "Share", "Component", "Difference",
+    "EnergyBalance", "MassChange")
 )
 
 app_colors <- c(
@@ -332,6 +333,106 @@ app_plot_trajectory <- function(r, label) {
     ggplot2::labs(x = "Experimental day", y = wrap_label(label, 28),
                   colour = NULL, fill = NULL) +
     ggplot2::theme_minimal(base_size = 13) +
+    ggplot2::theme(legend.position = "bottom",
+                   panel.grid.minor = ggplot2::element_blank())
+}
+
+
+# Mean share of EE at rest, from activity and from food, per group.
+
+app_plot_ee_shares <- function(table, factors) {
+
+  cols <- intersect(c("Resting_EE_pct", "Activity_EE_pct", "TEF_pct"),
+                    names(table))
+  d <- as.data.frame(table)
+  d <- d[stats::complete.cases(d[, c(factors, cols)]), , drop = FALSE]
+  if (!nrow(d)) return(NULL)
+  d$Group <- outcome_group_label(d, factors)
+
+  long <- do.call(rbind, lapply(cols, function(cc) {
+    m <- tapply(d[[cc]], d$Group, mean)
+    data.frame(Group = names(m), Component = cc, Share = as.numeric(m))
+  }))
+  long$Component <- factor(
+    long$Component, levels = rev(c("Resting_EE_pct", "Activity_EE_pct",
+                                   "TEF_pct")),
+    labels = rev(c("Resting", "Activity", "Food (TEF)")))
+  long <- long[!is.na(long$Component), , drop = FALSE]
+
+  ggplot2::ggplot(long, ggplot2::aes(x = Group, y = Share,
+                                     fill = Component)) +
+    ggplot2::geom_col(width = 0.65) +
+    ggplot2::scale_fill_manual(
+      values = c("Resting" = "#9DB4CF", "Activity" = "#2F6DB5",
+                 "Food (TEF)" = "#E39B3B"),
+      breaks = c("Resting", "Activity", "Food (TEF)")) +
+    ggplot2::labs(x = NULL, y = "Share of mean EE (%)", fill = NULL) +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(legend.position = "bottom",
+                   axis.text.x = ggplot2::element_text(angle = 30,
+                                                       hjust = 1),
+                   panel.grid.minor = ggplot2::element_blank())
+}
+
+
+# Extra EE at the cooler temperature, with 95% CI, per group.
+
+app_plot_thermo_cost <- function(result, label) {
+
+  ct <- result$cost
+  cond <- setdiff(names(ct), c("Comparison", "Difference", "lower.CL",
+                               "upper.CL", "p", "Warm_mean", "Percent",
+                               "Phase"))
+  ct$Group <- if (length(cond)) outcome_group_label(ct, cond) else
+    ct$Comparison
+
+  p <- ggplot2::ggplot(ct, ggplot2::aes(x = Group, y = Difference)) +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey60") +
+    ggplot2::geom_pointrange(ggplot2::aes(ymin = lower.CL,
+                                          ymax = upper.CL),
+                             colour = "#2F6DB5", size = 0.5) +
+    ggplot2::labs(x = NULL,
+                  y = wrap_label(paste0("Extra ", label, ", ",
+                                        ct$Comparison[1]))) +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
+
+  if ("Phase" %in% names(ct)) p <- p + ggplot2::facet_wrap(~ Phase)
+  p
+}
+
+
+# Mean daily energy balance vs body mass trend, one point per animal.
+
+app_plot_energy_balance <- function(check, table) {
+
+  a <- check$animals
+  subject <- attr(table, "subject_var") %||% "subject.id"
+  groups <- intersect(c("injury", "housing_temp", "treatment", "genotype"),
+                      attr(table, "animal_vars"))
+  if (!length(groups)) {
+    groups <- intersect("group", attr(table, "animal_vars"))
+  }
+  if (length(groups)) {
+    first <- table[!duplicated(table[[subject]]), c(subject, groups),
+                   drop = FALSE]
+    a <- merge(a, first, by = subject, all.x = TRUE)
+    a$Group <- outcome_group_label(a, groups)
+  } else {
+    a$Group <- "All"
+  }
+
+  ggplot2::ggplot(a, ggplot2::aes(x = EnergyBalance, y = MassChange)) +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey70") +
+    ggplot2::geom_vline(xintercept = 0, colour = "grey70") +
+    ggplot2::geom_smooth(method = "lm", formula = y ~ x, colour = "grey30",
+                         linewidth = 0.6, se = TRUE) +
+    ggplot2::geom_point(ggplot2::aes(colour = Group), size = 2,
+                        alpha = 0.85) +
+    ggplot2::labs(x = "Mean energy balance (kcal/day)",
+                  y = "Body mass trend (g/day)", colour = NULL) +
+    ggplot2::guides(colour = ggplot2::guide_legend(nrow = 2)) +
+    ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 }

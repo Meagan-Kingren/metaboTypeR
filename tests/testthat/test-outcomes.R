@@ -86,7 +86,8 @@ testthat::test_that("the catalog is complete and consistent", {
 
   testthat::expect_false(anyDuplicated(cat_$key) > 0)
   testthat::expect_true(all(cat_$daily %in% c("sum", "mean")))
-  testthat::expect_true(all(cat_$source %in% c("circadian", "hourly")))
+  testthat::expect_true(all(cat_$source %in%
+                                c("circadian", "hourly", "derived")))
   testthat::expect_true(all(c("TEE", "REE", "BEE", "AEE", "RER", "VH2O",
                               "Food", "Water", "PedMeters") %in% cat_$key))
   testthat::expect_equal(cat_$columns[cat_$key == "TEE"], "Tot_EE")

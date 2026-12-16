@@ -5,6 +5,34 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Energy expenditure components and energy balance
+
+- **Diet.** New `mt_add_diet()` records the diet's energy density
+  (`Diet_kcal_per_g`): one value for all animals, or a named value per level
+  of a group column (e.g. two diets assigned by intervention). The Import &
+  align tab has a Diet panel that asks whether there is one diet for all
+  animals and, if not, which column defines the diets and the kcal/g of each.
+  Excluded groups need no value. `mt_import_runs()` gains `diet_kcal_per_g`
+  and `diet_by`.
+- **Energy intake and balance.** With a diet set, the phase and daily tables
+  gain `EnergyIntake` (food x kcal/g) and `EnergyBalance` (intake minus total
+  EE from hourly kcal/hr, `TEE_hourly`), available as outcomes in every tab.
+  `mt_energy_balance_check()` compares each animal's mean balance with its
+  body mass trend as a sanity check on intake, diet energy and calorimetry.
+- **EE decomposition.** New `mt_ee_decomposition()` regresses each animal's
+  hourly EE on activity and recent food intake, per animal or per animal and
+  day, giving resting EE (intercept), activity cost (kcal/m), thermic effect
+  of food (kcal/g) and each one's share of EE. The table works with
+  `mt_compare_outcome()` and `mt_compare_trajectory()`.
+- **Thermoregulatory cost.** New `mt_thermoregulatory_cost()` estimates the
+  extra EE at the cooler housing temperature (cooler minus warmer, within each
+  group and phase), in kcal and as a percentage.
+- **EE components tab** with Decomposition, Thermoregulatory cost and Energy
+  balance sections.
+- In the burn data, resting EE from the decomposition is higher after burn
+  (p < 0.001) and at RT (p = 0.01, confounded with run); RT raises daily TEE
+  by about 2.8 kcal (38%) in both burn and sham.
+
 ## Model validity
 
 - **Lean and fat mass.** New `mt_add_body_composition()` joins per-animal

@@ -81,6 +81,89 @@ app_import_server <- function(input, output, session) {
                              selected = guess[["fat"]])
   })
 
+  # ----------------------------------------------------------
+  # Diet
+  # ----------------------------------------------------------
+
+  diet_group_columns <- shiny::reactive({
+    cols <- character()
+    meta <- metadata()
+    if (!is.null(meta)) {
+      cols <- names(meta)[vapply(meta, function(x) {
+        !is.numeric(x) && length(unique(x)) >= 2 && length(unique(x)) <= 20
+      }, logical(1))]
+    }
+    if (!is.null(input$macro_files)) {
+      d <- macro_files()[[1]]
+      more <- names(d)[vapply(d, function(x) {
+        !is.numeric(x) && length(unique(x)) >= 2 && length(unique(x)) <= 20
+      }, logical(1))]
+      cols <- c(cols, more)
+    }
+    setdiff(unique(cols), c("DateTime", input$imp_animal_col))
+  })
+
+  shiny::observe({
+    cols <- diet_group_columns()
+    shiny::updateSelectInput(
+      session, "diet_by", choices = cols,
+      selected = if (isTRUE(shiny::isolate(input$diet_by) %in% cols)) {
+        shiny::isolate(input$diet_by)
+      } else app_guess_column(cols, c("diet", "Diet", "group", "treatment"))
+    )
+  })
+
+  diet_levels <- shiny::reactive({
+    shiny::req(input$diet_by)
+    meta <- metadata()
+    vals <- if (!is.null(meta) && input$diet_by %in% names(meta)) {
+      meta[[input$diet_by]]
+    } else {
+      unlist(lapply(macro_files(), function(d) d[[input$diet_by]]))
+    }
+    lv <- sort(unique(as.character(stats::na.omit(vals))))
+    if (identical(input$excl_col, input$diet_by)) {
+      lv <- setdiff(lv, input$excl_values)
+    }
+    lv
+  })
+
+  output$diet_levels <- shiny::renderUI({
+    lv <- diet_levels()
+    shiny::tagList(
+      shiny::p(class = "small mb-1", "kcal/g for each group:"),
+      lapply(seq_along(lv), function(i) {
+        shiny::numericInput(paste0("diet_kcal_", i), lv[i], value = NA,
+                            min = 1, max = 10, step = 0.01)
+      })
+    )
+  })
+
+  diet_spec <- shiny::reactive({
+    mode <- input$diet_mode %||% "none"
+    if (mode == "one") {
+      k <- input$diet_kcal
+      if (is.null(k) || is.na(k)) {
+        stop("Enter the diet's kcal/g, or set Diet to 'Not specified'.",
+             call. = FALSE)
+      }
+      list(kcal = k, by = NULL)
+    } else if (mode == "by_group") {
+      lv <- diet_levels()
+      k <- vapply(seq_along(lv), function(i) {
+        v <- input[[paste0("diet_kcal_", i)]]
+        if (is.null(v)) NA_real_ else as.numeric(v)
+      }, numeric(1))
+      if (anyNA(k)) {
+        stop("Enter kcal/g for every diet group: ",
+             paste(lv[is.na(k)], collapse = ", "), ".", call. = FALSE)
+      }
+      list(kcal = stats::setNames(k, lv), by = input$diet_by)
+    } else {
+      list(kcal = NULL, by = NULL)
+    }
+  })
+
   circadian <- shiny::reactive({
     if (is.null(input$circadian_file)) return(NULL)
     tryCatch(
@@ -314,7 +397,8 @@ app_import_server <- function(input, output, session) {
     import_error(NULL)
 
     out <- shiny::withProgress(message = "Aligning runs", value = 0.3, {
-      tryCatch(
+      tryCatch({
+        diet <- diet_spec()
         mt_import_runs(
           files = files,
           runs = runs,
@@ -330,6 +414,8 @@ app_import_server <- function(input, output, session) {
           body_composition_id = input$bc_id_col %||% "Animal",
           lean_col = input$bc_lean_col %||% "",
           fat_col = input$bc_fat_col %||% "",
+          diet_kcal_per_g = diet$kcal,
+          diet_by = diet$by,
           circadian = circadian(),
           circadian_id_col = input$circ_id_col %||% "Animal",
           circadian_day_col = input$circ_day_col %||% "Day",
@@ -344,7 +430,7 @@ app_import_server <- function(input, output, session) {
             max_bodymass = input$max_bodymass,
             bodymass_deviation = input$bodymass_deviation
           )
-        ),
+        )},
         error = function(e) {
           import_error(conditionMessage(e))
           NULL

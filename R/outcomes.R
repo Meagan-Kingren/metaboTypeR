@@ -58,6 +58,16 @@ mt_outcome_catalog <- function() {
     row("EE_hourly", "Energy expenditure (hourly data)",
         "Energy expenditure", "kcal/hr", "hourly", "kcal_hr_M", "mean",
         TRUE, "Mean of hourly kcal_hr_M over the phase."),
+    row("TEE_hourly", "Total energy expenditure (hourly data)",
+        "Energy expenditure", "kcal", "hourly", "kcal_hr_M", "sum", TRUE,
+        "Sum of hourly kcal_hr_M over the phase (same hours as intake)."),
+
+    row("EnergyIntake", "Energy intake", "Energy balance", "kcal",
+        "derived", "Diet_kcal_per_g", "sum", FALSE,
+        "QC'd hourly food intake x diet kcal/g."),
+    row("EnergyBalance", "Energy balance", "Energy balance", "kcal",
+        "derived", "Diet_kcal_per_g", "sum", FALSE,
+        "Energy intake minus total energy expenditure (hourly data), over the same hours."),
 
     row("RER", "Respiratory exchange ratio", "RER", "", "circadian",
         "Avg_RER", "mean", FALSE, "Mean RER over the phase (Avg_RER)."),
@@ -309,7 +319,7 @@ mt_phase_table <- function(
   # Numeric animal-level covariates (lean mass, fat mass, ...).
   animal_covariates <- animal_level_numeric(
     data, subject_var,
-    skip = unlist(strsplit(catalog$columns, "[-|*]"))
+    skip = c("Diet_kcal_per_g", unlist(strsplit(catalog$columns, "[-|*]")))
   )
   if (length(animal_covariates)) {
     lookup <- data[!duplicated(data[[subject_var]]),
@@ -338,6 +348,8 @@ mt_phase_table <- function(
 
   for (i in seq_len(nrow(catalog))) {
 
+    if (catalog$source[i] == "derived") next
+
     spec <- catalog$column[i]
 
     value <- if (grepl("[-*]", spec)) {
@@ -353,6 +365,18 @@ mt_phase_table <- function(
     }
 
     out[[catalog$key[i]]] <- value
+  }
+
+  # Energy intake and balance, when a diet is recorded.
+  derived <- catalog$source == "derived"
+  if (any(derived)) {
+    if (all(c("Food", "TEE_hourly") %in% names(out))) {
+      kcal_g <- first_value(as.numeric(data$Diet_kcal_per_g))
+      out$EnergyIntake <- out$Food * kcal_g
+      out$EnergyBalance <- out$EnergyIntake - out$TEE_hourly
+    } else {
+      catalog <- catalog[!derived, , drop = FALSE]
+    }
   }
 
   # Hours the macro covered in each phase, when it reports them.

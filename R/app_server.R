@@ -134,6 +134,8 @@ app_server <- function(input, output, session) {
   app_rhythm_server(input, output, session, current_data)
   app_trajectory_server(input, output, session, current_data,
                         outcomes$phase_table)
+  app_ee_server(input, output, session, current_data,
+                outcomes$phase_table)
 
   output$n_rows <- shiny::renderText({
     format(nrow(current_data()), big.mark = ",")

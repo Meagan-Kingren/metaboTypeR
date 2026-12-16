@@ -66,6 +66,33 @@ app_import_ui <- function() {
             )
           ),
           bslib::accordion_panel(
+            "Diet",
+            shiny::radioButtons(
+              "diet_mode", "Is there one diet for all animals?",
+              choices = c("Not specified" = "none",
+                          "Yes, one diet" = "one",
+                          "No, diets differ by group" = "by_group"),
+              selected = "none"
+            ),
+            shiny::conditionalPanel(
+              "input.diet_mode == 'one'",
+              shiny::numericInput("diet_kcal", "Diet energy (kcal/g)",
+                                  value = NA, min = 1, max = 10,
+                                  step = 0.01)
+            ),
+            shiny::conditionalPanel(
+              "input.diet_mode == 'by_group'",
+              shiny::selectInput("diet_by", "Diet groups are defined by",
+                                 choices = NULL),
+              shiny::uiOutput("diet_levels")
+            ),
+            shiny::helpText(
+              "Use the metabolizable energy from the diet's data sheet.",
+              "Energy intake (food x kcal/g) and energy balance (intake",
+              "minus expenditure) are then added to the outcomes."
+            )
+          ),
+          bslib::accordion_panel(
             "Circadian summary",
             shiny::fileInput("circadian_file", NULL, accept = ".csv",
                              placeholder = "Macro circadian .csv"),

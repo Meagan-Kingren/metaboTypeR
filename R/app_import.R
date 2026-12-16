@@ -222,6 +222,11 @@ app_run_qc_logged <- function(data, config) {
 #'   `body_composition`.
 #' @param lean_col,fat_col Lean and fat mass columns in
 #'   `body_composition`; guessed from names when `NULL`.
+#' @param diet_kcal_per_g Optional diet energy density: one
+#'   number for all animals, or a named vector by the levels of
+#'   `diet_by`. See [mt_add_diet()].
+#' @param diet_by Column defining diet groups, when there is
+#'   more than one diet.
 #' @param circadian Optional circadian summary data frame from
 #'   the macro, with one row per animal, `Day` and `Cycle`.
 #' @param circadian_id_col Animal identifier in `circadian`. It
@@ -259,6 +264,8 @@ mt_import_runs <- function(
     body_composition_id = "Animal",
     lean_col = NULL,
     fat_col = NULL,
+    diet_kcal_per_g = NULL,
+    diet_by = NULL,
     circadian = NULL,
     circadian_id_col = "Animal",
     circadian_day_col = "Day",
@@ -545,6 +552,22 @@ mt_import_runs <- function(
   }
 
   # ----------------------------------------------------------
+  # 6b. Diet energy density (after exclusions, so excluded
+  #     groups need no kcal/g)
+  # ----------------------------------------------------------
+
+  if (!is.null(diet_kcal_per_g)) {
+    aligned <- mt_add_diet(aligned, diet_kcal_per_g, by = diet_by)
+    notes <- c(notes, if (length(diet_kcal_per_g) == 1L) {
+      sprintf("Diet: %.2f kcal/g for all animals.", diet_kcal_per_g)
+    } else {
+      paste0("Diet by ", diet_by, ": ",
+             paste0(names(diet_kcal_per_g), " ", diet_kcal_per_g,
+                    " kcal/g", collapse = ", "), ".")
+    })
+  }
+
+  # ----------------------------------------------------------
   # 7. Light/dark and QC
   # ----------------------------------------------------------
 
@@ -687,6 +710,8 @@ mt_import_runs <- function(
         circadian = !is.null(circadian),
         body_composition = any(c("LeanMass_g", "FatMass_g") %in%
                                  names(aligned)),
+        diet_kcal_per_g = diet_kcal_per_g,
+        diet_by = diet_by,
         config = config,
         run_table = runs
       )

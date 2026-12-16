@@ -526,3 +526,67 @@ testthat::test_that("import tab merges an uploaded circadian file", {
       all(imported()$circadian_agreement$Agree_pct == 100))
   })
 })
+
+
+# ------------------------------------------------------------
+# Diet
+# ------------------------------------------------------------
+
+testthat::test_that("diet panel assigns kcal/g per group and is required", {
+
+  dir <- tempfile()
+  dir.create(dir)
+  files <- import_fixture()
+  paths <- file.path(dir, names(files))
+  for (i in seq_along(files)) {
+    utils::write.csv(files[[i]], paths[i], row.names = FALSE)
+  }
+  meta_path <- file.path(dir, "meta.csv")
+  utils::write.csv(import_metadata(), meta_path, row.names = FALSE)
+
+  shiny::testServer(metaboTypeR:::app_server, {
+
+    session$setInputs(
+      macro_files = data.frame(name = names(files), size = 1,
+                               type = "text/csv", datapath = paths,
+                               stringsAsFactors = FALSE),
+      metadata_file = data.frame(name = "meta.csv", size = 1,
+                                 type = "text/csv", datapath = meta_path,
+                                 stringsAsFactors = FALSE),
+      imp_animal_col = "Animal", meta_id_col = "Animal",
+      run_label_1 = "run1", run_dt_1 = "DateTime",
+      run_start_1 = "2023-06-27 07:30",
+      run_label_2 = "run2", run_dt_2 = "DateTime",
+      run_start_2 = "2023-08-03 07:30",
+      win_start = 0, win_end = NA,
+      excl_col = "injury", excl_values = "SB", excl_animals = NULL,
+      do_qc = FALSE, lights_on = 7, lights_off = 19,
+      rer_min = 0.6, rer_max = 1.2, max_food_event = 1,
+      max_water_event = 1, max_bodymass = 50,
+      bodymass_deviation = 0.05,
+      diet_mode = "by_group", diet_by = "injury"
+    )
+
+    # excluded groups get no input
+    ui <- paste(as.character(output$diet_levels$html), collapse = "")
+    testthat::expect_match(ui, "Burn")
+    testthat::expect_match(ui, "Sham")
+    testthat::expect_false(grepl(">SB<", ui))
+
+    # a missing value stops the import with a clear message
+    session$setInputs(diet_kcal_1 = 4.5, build = 1)
+    testthat::expect_null(imported())
+    testthat::expect_match(paste(unlist(output$import_results), collapse = " "),
+                           "Sham")
+
+    session$setInputs(diet_kcal_2 = 3.1, build = 2)
+    d <- imported()$data
+    testthat::expect_equal(unique(d$Diet_kcal_per_g[d$injury == "Burn"]),
+                           4.5)
+    testthat::expect_equal(unique(d$Diet_kcal_per_g[d$injury == "Sham"]),
+                           3.1)
+
+    session$setInputs(diet_mode = "one", diet_kcal = 3.4, build = 3)
+    testthat::expect_true(all(imported()$data$Diet_kcal_per_g == 3.4))
+  })
+})

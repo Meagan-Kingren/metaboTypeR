@@ -20,6 +20,8 @@ mt_import_runs(
   body_composition_id = "Animal",
   lean_col = NULL,
   fat_col = NULL,
+  diet_kcal_per_g = NULL,
+  diet_by = NULL,
   circadian = NULL,
   circadian_id_col = "Animal",
   circadian_day_col = "Day",
@@ -69,6 +71,13 @@ lean and fat mass (e.g. DEXA), matched on \code{animal_col} or
 
 \item{lean_col, fat_col}{Lean and fat mass columns in
 \code{body_composition}; guessed from names when \code{NULL}.}
+
+\item{diet_kcal_per_g}{Optional diet energy density: one
+number for all animals, or a named vector by the levels of
+\code{diet_by}. See \code{\link[=mt_add_diet]{mt_add_diet()}}.}
+
+\item{diet_by}{Column defining diet groups, when there is
+more than one diet.}
 
 \item{circadian}{Optional circadian summary data frame from
 the macro, with one row per animal, \code{Day} and \code{Cycle}.}
