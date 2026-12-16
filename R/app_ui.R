@@ -142,6 +142,51 @@ app_ui <- function() {
             "Also attribute all drivers and mechanisms together",
             value = FALSE
           ),
+          bslib::accordion(
+            open = FALSE,
+            class = "mb-3",
+            bslib::accordion_panel(
+              "Interactions",
+              shiny::selectizeInput(
+                "interactions",
+                "Does one factor change the effect of another?",
+                choices = NULL, multiple = TRUE,
+                options = list(placeholder = "e.g. injury \u00d7 housing_temp")
+              ),
+              shiny::helpText(
+                "Pairs of drivers or adjustment variables, e.g. injury x",
+                "housing, diet x injury, injury x treatment. Each",
+                "interaction is attributed as its own driver, and its",
+                "effect is shown within each level of the second variable."
+              )
+            ),
+            bslib::accordion_panel(
+              "Runs and subgroups",
+              shiny::selectInput("drv_run_var",
+                                 "Run as a random effect (3+ runs)",
+                                 choices = c("(none)" = "")),
+              shiny::selectInput("drv_split_by",
+                                 "Analyse separately within each level of",
+                                 choices = c("(none)" = "")),
+              shiny::helpText(
+                "Splitting by a factor (e.g. housing temperature) runs",
+                "the whole attribution within each level, so that factor",
+                "cannot take the shares. Moving it to 'Adjust for' does",
+                "the same in one model."
+              )
+            ),
+            bslib::accordion_panel(
+              "Confidence intervals",
+              shiny::numericInput("drv_bootstrap",
+                                  "Bootstrap resamples of animals",
+                                  value = 0, min = 0, max = 500, step = 10),
+              shiny::helpText(
+                "0 = none. Every model is refitted per resample: 50",
+                "resamples of hourly data can take 10-30 minutes.",
+                "Use 200+ for a final report."
+              )
+            )
+          ),
           shiny::uiOutput("spec_messages"),
           shiny::actionButton(
             "run", "Run attribution",
@@ -173,6 +218,16 @@ app_ui <- function() {
             "with a Shapley decomposition: every combination of",
             "variables is fitted and each variable gets its average",
             "contribution. Shares always add up to the gain."
+          ),
+          shiny::p(
+            shiny::strong("Shares are not effect sizes. "),
+            "A factor with a large effect, such as housing",
+            "temperature, can take almost all the share while another,",
+            "such as injury, has a smaller but consistent and",
+            "significant effect. The results also give each driver's",
+            "effect in the outcome's units, and each share as a",
+            "percentage of the variance left after the adjustment",
+            "variables."
           ),
           shiny::p(
             shiny::em(

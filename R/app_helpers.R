@@ -264,11 +264,11 @@ app_check_spec <- function(data, spec) {
 # Keep the rows that are complete for every model variable
 # ------------------------------------------------------------
 
-app_common_rows <- function(data, spec) {
+app_common_rows <- function(data, spec, extra = character()) {
 
   vars <- unique(c(spec$subject_var, spec$group_var, spec$day_var,
                    spec$time_var, spec$outcome, spec$adjustment,
-                   spec$drivers, spec$mechanisms))
+                   spec$drivers, spec$mechanisms, extra))
 
   keep <- stats::complete.cases(data[, vars, drop = FALSE])
 
@@ -281,7 +281,7 @@ app_common_rows <- function(data, spec) {
 # ------------------------------------------------------------
 
 app_run_one <- function(analysis, outcome, type, adjustment,
-                        explanatory, name) {
+                        explanatory, name, random_effects = character()) {
 
   messages <- character()
 
@@ -293,7 +293,8 @@ app_run_one <- function(analysis, outcome, type, adjustment,
       adjustment_covariates = adjustment,
       explanatory_covariates = explanatory,
       name = name,
-      overwrite = TRUE
+      overwrite = TRUE,
+      random_effects = random_effects
     ),
     warning = function(w) {
       messages <<- c(messages, conditionMessage(w))
@@ -316,23 +317,133 @@ app_run_one <- function(analysis, outcome, type, adjustment,
 #' All analyses use the same observations: rows with any
 #' missing model variable are dropped first.
 #'
+#' R2 shares say how much of the variation in the outcome a
+#' variable accounts for. A factor with a large effect (such as
+#' housing temperature) can take most of the share even when
+#' another (such as injury) has a smaller but consistent,
+#' significant effect. To ask what drives the phenotype beyond a
+#' factor, put that factor in `adjustment`: the remaining shares
+#' (`Remaining_pct`) are then of the variance left after it. The
+#' result also carries effect sizes in outcome units.
+#'
 #' @param data Data frame.
 #' @param spec List with elements outcome, subject_var,
 #'   group_var, day_var, time_var, adjustment, drivers,
-#'   mechanisms and include_general.
+#'   mechanisms and include_general, and optionally:
+#'   \describe{
+#'     \item{interactions}{Pairs of variables whose interaction is
+#'       attributed as its own driver, e.g.
+#'       `list(c("injury", "housing_temp"))` or
+#'       `"diet:injury"`. Each variable must be a driver or an
+#'       adjustment variable. See [mt_add_interactions()].}
+#'     \item{run_var}{Run column. With 3 or more runs, every model
+#'       gets a random intercept per run.}
+#'     \item{split_by}{Run the whole attribution separately within
+#'       each level of this column (e.g. at each housing
+#'       temperature).}
+#'     \item{bootstrap}{Number of bootstrap resamples of animals
+#'       for confidence intervals on the shares (0 = none).}
+#'     \item{seed}{Random seed for the bootstrap.}
+#'   }
 #' @param progress Optional function called with a step
 #'   message before each analysis.
 #'
-#' @return A list of class metabo_app_result.
+#' @return A list of class metabo_app_result, or with
+#'   `split_by`, a list of class metabo_app_split holding one
+#'   result per level.
 #'
 #' @export
 
 mt_run_driver_workflow <- function(data, spec, progress = NULL) {
 
+  split_by <- spec$split_by %||% ""
+
+  if (nzchar(split_by)) {
+    return(driver_workflow_split(data, spec, progress))
+  }
+
+  driver_workflow_core(data, spec, progress)
+}
+
+
+driver_workflow_split <- function(data, spec, progress) {
+
+  split_by <- spec$split_by
+
+  if (!split_by %in% names(data)) {
+    stop("Split column '", split_by, "' not found.", call. = FALSE)
+  }
+
+  inner <- spec
+  inner$split_by <- ""
+  notes <- character()
+  dropped <- intersect(split_by, c(spec$adjustment, spec$drivers,
+                                   spec$mechanisms))
+  inner$adjustment <- setdiff(spec$adjustment, split_by)
+  inner$drivers <- setdiff(spec$drivers, split_by)
+  inner$mechanisms <- setdiff(spec$mechanisms, split_by)
+  pairs <- parse_interactions(spec$interactions)
+  keep <- !vapply(pairs, function(p) split_by %in% p, logical(1))
+  inner$interactions <- pairs[keep]
+
+  if (length(dropped) || any(!keep)) {
+    notes <- c(notes, paste0(
+      "'", split_by, "' is constant within each part, so it was taken ",
+      "out of the model", if (any(!keep)) " (with its interactions)", "."))
+  }
+
+  if (!length(inner$drivers) && !length(inner$mechanisms)) {
+    stop("Nothing is left to attribute once '", split_by,
+         "' is removed.", call. = FALSE)
+  }
+
+  levels_split <- sort(unique(as.character(stats::na.omit(data[[split_by]]))))
+  results <- list()
+
+  for (lv in levels_split) {
+    part <- data[!is.na(data[[split_by]]) &
+                   as.character(data[[split_by]]) == lv, , drop = FALSE]
+    n_animals <- length(unique(part[[spec$subject_var]]))
+    if (n_animals < 6) {
+      notes <- c(notes, paste0(split_by, " = ", lv, ": only ", n_animals,
+                               " animals, skipped."))
+      next
+    }
+    step_progress <- if (is.function(progress)) {
+      function(msg) progress(paste0(split_by, " = ", lv, ": ", msg))
+    }
+    results[[lv]] <- tryCatch(
+      driver_workflow_core(part, inner, step_progress),
+      error = function(e) {
+        notes <<- c(notes, paste0(split_by, " = ", lv, ": ",
+                                  conditionMessage(e)))
+        NULL
+      }
+    )
+  }
+
+  results <- results[!vapply(results, is.null, logical(1))]
+
+  if (!length(results)) {
+    stop(paste(c("No part could be analysed.", notes), collapse = " "),
+         call. = FALSE)
+  }
+
+  structure(list(results = results, split_by = split_by, spec = spec,
+                 notes = notes),
+            class = "metabo_app_split")
+}
+
+
+driver_workflow_core <- function(data, spec, progress = NULL) {
+
   spec$adjustment <- as.character(spec$adjustment)
   spec$drivers <- as.character(spec$drivers)
   spec$mechanisms <- as.character(spec$mechanisms)
   spec$include_general <- isTRUE(spec$include_general)
+  spec$interactions <- parse_interactions(spec$interactions)
+  spec$run_var <- spec$run_var %||% ""
+  spec$bootstrap <- as.integer(spec$bootstrap %||% 0L)
 
   problems <- app_check_spec(data, spec)
 
@@ -340,12 +451,58 @@ mt_run_driver_workflow <- function(data, spec, progress = NULL) {
     stop(paste(problems, collapse = "\n"), call. = FALSE)
   }
 
-  common <- app_common_rows(data, spec)
+  notes <- character()
+  extra <- unique(c(unlist(spec$interactions),
+                    if (nzchar(spec$run_var)) spec$run_var))
+  common <- app_common_rows(data, spec, extra = extra)
 
   if (nrow(common) == 0L) {
     stop("No rows are complete for the chosen variables.",
          call. = FALSE)
   }
+
+  # Run as a random effect
+  random_effects <- character()
+
+  if (nzchar(spec$run_var)) {
+    n_runs <- length(unique(common[[spec$run_var]]))
+    if (n_runs >= 3L) {
+      random_effects <- paste0("(1 | ", spec$run_var, ")")
+      confounded <- vapply(c(spec$adjustment, spec$drivers), function(v) {
+        all(tapply(as.character(common[[v]]), common[[spec$run_var]],
+                   function(x) length(unique(x)) == 1L))
+      }, logical(1))
+      confounded <- names(confounded)[confounded & !vapply(
+        common[names(confounded)], is.numeric, logical(1))]
+      if (length(confounded)) {
+        notes <- c(notes, paste0(
+          "Each run has a single level of ",
+          paste0("'", confounded, "'", collapse = ", "),
+          ", so its share also contains differences between runs."))
+      }
+    } else {
+      notes <- c(notes, paste0(
+        "Only ", n_runs, " run(s): run is not used as a random effect ",
+        "(3 or more are needed)."))
+    }
+  }
+
+  # Interactions
+  terms <- NULL
+
+  if (length(spec$interactions)) {
+    allowed <- c(spec$adjustment, spec$drivers)
+    for (p in spec$interactions) {
+      if (!all(p %in% allowed)) {
+        stop("Interaction ", interaction_label(p), ": both variables ",
+             "must be drivers or adjustment variables.", call. = FALSE)
+      }
+    }
+    common <- mt_add_interactions(common, spec$interactions)
+    terms <- attr(common, "interaction_terms")
+  }
+
+  driver_vars <- c(spec$drivers, terms$Column)
 
   analysis <- mt_analysis(
     common,
@@ -357,28 +514,28 @@ mt_run_driver_workflow <- function(data, spec, progress = NULL) {
 
   steps <- list()
 
-  if (length(spec$drivers) > 0L) {
+  if (length(driver_vars) > 0L) {
     steps$driver <- list(
       type = "driver",
       adjustment = spec$adjustment,
-      explanatory = spec$drivers
+      explanatory = driver_vars
     )
   }
 
   if (length(spec$mechanisms) > 0L) {
     steps$mechanism <- list(
       type = "mechanism",
-      adjustment = c(spec$adjustment, spec$drivers),
+      adjustment = c(spec$adjustment, driver_vars),
       explanatory = spec$mechanisms
     )
   }
 
   if (spec$include_general &&
-      length(spec$drivers) > 0L && length(spec$mechanisms) > 0L) {
+      length(driver_vars) > 0L && length(spec$mechanisms) > 0L) {
     steps$general <- list(
       type = "general",
       adjustment = spec$adjustment,
-      explanatory = c(spec$drivers, spec$mechanisms)
+      explanatory = c(driver_vars, spec$mechanisms)
     )
   }
 
@@ -386,34 +543,99 @@ mt_run_driver_workflow <- function(data, spec, progress = NULL) {
               mechanism = "physiological mechanisms",
               general = "all variables together")
 
-  warnings <- list()
-  timings <- numeric()
-
-  for (step_name in names(steps)) {
-
-    step <- steps[[step_name]]
-
-    if (is.function(progress)) {
-      progress(paste0("Attributing ", labels[[step_name]], " (",
-                      2^length(step$explanatory), " models)"))
+  fit_steps <- function(analysis, random_effects) {
+    warnings <- list()
+    timings <- numeric()
+    for (step_name in names(steps)) {
+      step <- steps[[step_name]]
+      if (is.function(progress)) {
+        progress(paste0("Attributing ", labels[[step_name]], " (",
+                        2^length(step$explanatory), " models)"))
+      }
+      started <- Sys.time()
+      run <- app_run_one(
+        analysis = analysis,
+        outcome = spec$outcome,
+        type = step$type,
+        adjustment = step$adjustment,
+        explanatory = step$explanatory,
+        name = step_name,
+        random_effects = random_effects
+      )
+      timings[[step_name]] <- as.numeric(
+        difftime(Sys.time(), started, units = "secs"))
+      analysis <- run$analysis
+      warnings[[step_name]] <- run$warnings
     }
+    list(analysis = analysis, warnings = warnings, timings = timings)
+  }
 
-    started <- Sys.time()
+  fitted <- tryCatch(
+    fit_steps(analysis, random_effects),
+    error = function(e) {
+      if (length(random_effects) &&
+          grepl("singular|variance components|random effect variances",
+                conditionMessage(e), ignore.case = TRUE)) {
+        return(structure(list(), class = "run_effect_failed"))
+      }
+      stop(e)
+    }
+  )
 
-    run <- app_run_one(
-      analysis = analysis,
-      outcome = spec$outcome,
-      type = step$type,
-      adjustment = step$adjustment,
-      explanatory = step$explanatory,
-      name = step_name
+  # The run variance can be estimated as zero (runs do not differ
+  # once the drivers are in the model): refit without it.
+  if (inherits(fitted, "run_effect_failed")) {
+    notes <- c(notes, paste0(
+      "Runs did not differ beyond the variables in the model (run ",
+      "variance estimated as zero), so run was left out as a random ",
+      "effect."))
+    random_effects <- character()
+    fitted <- fit_steps(analysis, random_effects)
+  }
+
+  analysis <- fitted$analysis
+  warnings <- fitted$warnings
+  timings <- fitted$timings
+
+  # Effect sizes in outcome units
+  effects <- NULL
+
+  if (length(spec$drivers) || length(spec$interactions)) {
+    if (is.function(progress)) progress("Estimating effect sizes")
+    effects <- tryCatch(
+      mt_driver_effects(
+        common, spec$outcome, drivers = spec$drivers,
+        adjustment = spec$adjustment, interactions = spec$interactions,
+        subject_var = spec$subject_var, day_var = spec$day_var,
+        random_effects = random_effects
+      ),
+      error = function(e) {
+        notes <<- c(notes, paste("Effect sizes could not be estimated:",
+                                 conditionMessage(e)))
+        NULL
+      }
     )
+  }
 
-    timings[[step_name]] <- as.numeric(
-      difftime(Sys.time(), started, units = "secs"))
+  # Bootstrap CIs (driver and mechanism steps)
+  boot <- NULL
 
-    analysis <- run$analysis
-    warnings[[step_name]] <- run$warnings
+  if (spec$bootstrap > 0L) {
+    boot_steps <- steps[intersect(c("driver", "mechanism"), names(steps))]
+    boot <- driver_bootstrap(
+      common, spec, boot_steps, random_effects, B = spec$bootstrap,
+      seed = spec$seed %||% 1,
+      progress = if (is.function(progress)) function(b, B) {
+        if (b == 1L || b %% 5L == 0L) {
+          progress(paste0("Bootstrap resample ", b, " of ", B))
+        }
+      }
+    )
+    if (boot$failures > 0L) {
+      notes <- c(notes, paste0(boot$failures, " of ", boot$B,
+                               " bootstrap resamples failed and were ",
+                               "left out."))
+    }
   }
 
   structure(
@@ -424,7 +646,12 @@ mt_run_driver_workflow <- function(data, spec, progress = NULL) {
       n_subjects = length(unique(common[[spec$subject_var]])),
       n_dropped = nrow(data) - nrow(common),
       warnings = warnings,
-      timings = timings
+      timings = timings,
+      interaction_terms = terms,
+      random_effects = random_effects,
+      effects = effects,
+      bootstrap = boot,
+      notes = notes
     ),
     class = "metabo_app_result"
   )
@@ -438,19 +665,50 @@ mt_run_driver_workflow <- function(data, spec, progress = NULL) {
 app_partitions <- function(result) {
 
   att <- result$analysis$attribution
+  terms <- result$interaction_terms
 
   rows <- lapply(names(att), function(nm) {
-    tab <- att[[nm]]$variance_partition$partition_table
+    vp <- att[[nm]]$variance_partition
+    tab <- vp$partition_table
+    label <- tab$Variable
+    if (!is.null(terms) && nrow(terms)) {
+      hit <- match(label, terms$Column)
+      label[!is.na(hit)] <- terms$Label[hit[!is.na(hit)]]
+    }
     data.frame(
       Analysis = nm,
       Variable = tab$Variable,
+      Label = label,
       Shapley_R2 = tab$Shapley_R2,
       Percent = tab$Percent,
+      Remaining_pct = 100 * tab$Shapley_R2 / (1 - vp$baseline_r2),
       stringsAsFactors = FALSE
     )
   })
 
-  do.call(rbind, rows)
+  out <- do.call(rbind, rows)
+  ci <- result$bootstrap$intervals
+
+  if (!is.null(ci)) {
+    out <- merge(out, ci[, setdiff(names(ci), "n")],
+                 by = c("Analysis", "Variable"), all.x = TRUE, sort = FALSE)
+  }
+
+  out
+}
+
+
+# Apply a table function to a result, or to every part of a
+# split result with a column naming the part.
+
+app_driver_export <- function(result, fun) {
+  if (!inherits(result, "metabo_app_split")) return(fun(result))
+  parts <- lapply(names(result$results), function(nm) {
+    tab <- fun(result$results[[nm]])
+    if (is.null(tab)) return(NULL)
+    cbind(stats::setNames(data.frame(nm), result$split_by), tab)
+  })
+  do.call(rbind, parts)
 }
 
 
@@ -522,9 +780,12 @@ app_headline <- function(result) {
   att <- result$analysis$attribution
   out <- character()
 
+  parts <- app_partitions(result)
+
   describe <- function(a, what) {
-    tab <- a$variance_partition$partition_table
+    tab <- parts[parts$Analysis == a$analysis_name, , drop = FALSE]
     top <- tab[which.max(tab$Shapley_R2), ]
+    top$Variable <- top$Label
     paste0(
       what, " explain an extra ",
       sprintf("%.1f%%", 100 * a$variance_partition$incremental_r2),
@@ -538,8 +799,29 @@ app_headline <- function(result) {
     )
   }
 
+  for (nm in names(att)) att[[nm]]$analysis_name <- nm
+
   if (!is.null(att$driver)) {
     out <- c(out, describe(att$driver, "Experimental drivers"))
+
+    # A dominant driver can hide others with real effects.
+    tab <- parts[parts$Analysis == "driver", , drop = FALSE]
+    eff <- result$effects
+    if (nrow(tab) > 1L && any(is.finite(tab$Percent)) &&
+        max(tab$Percent, na.rm = TRUE) > 75 &&
+        !is.null(eff)) {
+      top <- tab$Variable[which.max(tab$Percent)]
+      others <- unique(eff$Variable[eff$p < 0.05 & eff$Variable != top &
+                                      !nzchar(eff$Within)])
+      if (length(others)) {
+        out <- c(out, paste0(
+          "Shares show how much variation each driver accounts for, not ",
+          "whether its effect is real: ", paste(others, collapse = ", "),
+          " has a significant effect (see Effect sizes) but a small share ",
+          "next to ", top, ". To rank drivers beyond ", top,
+          ", move it to 'Adjust for' or split the analysis by it."))
+      }
+    }
   }
 
   if (!is.null(att$mechanism)) {
@@ -550,6 +832,8 @@ app_headline <- function(result) {
       } else "Physiological mechanisms"
     ))
   }
+
+  out <- c(out, result$notes)
 
   unstable <- vapply(att, function(a) {
     a$stability$stability_level != "stable"

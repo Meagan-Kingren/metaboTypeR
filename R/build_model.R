@@ -10,7 +10,8 @@ build_model <- function(
     outcome,
     predictors,
     subject_var = "subject.id",
-    day_var = "exp.day"
+    day_var = "exp.day",
+    random_effects = character()
 ) {
 
   # --------------------------------------------------------
@@ -87,7 +88,10 @@ build_model <- function(
     day_var,
     " | ",
     subject_var,
-    ")"
+    ")",
+    if (length(random_effects)) {
+      paste0(" + ", paste(random_effects, collapse = " + "))
+    }
   )
 
   model_formula <- stats::as.formula(

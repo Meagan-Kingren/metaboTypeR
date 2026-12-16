@@ -5,6 +5,41 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Drivers: effect sizes, interactions, runs, subgroups and intervals
+
+- **Shares vs effect sizes.** Driver results now show each driver's effect in
+  the outcome's units next to its R2 share (`mt_driver_effects()`):
+  the difference between levels of each factor, adjusted for the other
+  variables, with 95% CI and p, and per day for hourly rates (x 24). A large
+  factor such as housing temperature can take almost all of the share while
+  another, such as injury, has a smaller but significant effect; the summary
+  now says so and suggests adjusting for, or splitting by, the dominant factor.
+- **Share of the remaining variance.** Each share is also given as a
+  percentage of the variance not explained by the adjustment variables
+  (`Remaining_pct`).
+- **Interactions.** New `mt_add_interactions()` adds the interaction of any
+  two drivers or adjustment variables (injury x housing, diet x injury,
+  diet x housing, injury x treatment, ...) as its own attributed driver,
+  coded so it carries only the interaction. Effect sizes show the first
+  variable's effect within each level of the second. In the app, the
+  Interactions menu lists every pair of the chosen variables.
+- **Run as a random effect** in all attribution models (`spec$run_var`,
+  3 or more runs). If the run variance is estimated as zero, run is left out
+  with a note. A note flags factors with a single level per run.
+- **Subgroups.** `spec$split_by` runs the whole attribution within each
+  level of a factor (e.g. at RT and at TN). The app shows one level at a time
+  and exports all levels.
+- **Bootstrap intervals.** `spec$bootstrap` resamples animals and refits
+  every model to give 95% intervals for the shares (slow: every model is
+  refitted per resample).
+- `build_model()`, `explain_drivers()`, `explain_mechanisms()` and
+  `mt_add_attribution()` gain `random_effects`.
+- In the burn data (hourly kcal/hr, with run as a random effect): housing
+  takes 95% of the drivers' share, injury 4%, yet burn raises EE by
+  0.63 kcal/day (95% CI 0.23-1.03, p = 0.002): 0.81 kcal/day at RT
+  (p = 0.005) and 0.46 at TN (p = 0.12). Within RT, injury explains 5.9% of
+  the remaining variance; within TN, 1.4%.
+
 ## Energy expenditure components and energy balance
 
 - **Diet.** New `mt_add_diet()` records the diet's energy density

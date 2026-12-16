@@ -10,7 +10,8 @@ explain_drivers(
   adjustment_covariates,
   driver_variables,
   subject_var = "subject.id",
-  day_var = "exp.day"
+  day_var = "exp.day",
+  random_effects = character()
 )
 }
 \arguments{
@@ -30,6 +31,9 @@ Defaults to \code{"subject.id"}.}
 
 \item{day_var}{A single character string naming the experimental-day
 variable. Defaults to \code{"exp.day"}.}
+
+\item{random_effects}{Optional extra random-effect terms, e.g.
+\code{"(1 | run_id)"}, added to every model.}
 }
 \value{
 An object of class \code{metabo_phenotype} containing the fitted model,

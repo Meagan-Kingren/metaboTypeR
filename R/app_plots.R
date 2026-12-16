@@ -10,7 +10,8 @@ utils::globalVariables(
     "Shapley_R2", "Fill", "hour", "value", "xmin", "xmax",
     "exp.phase_day", "Group", "se", "Mean", "lower.CL", "upper.CL",
     "ZT", "Day", "SE", "Share", "Component", "Difference",
-    "EnergyBalance", "MassChange")
+    "EnergyBalance", "MassChange", "Label_axis", "Text", "R2_lower",
+    "R2_upper", "Estimate", "Row")
 )
 
 app_colors <- c(
@@ -58,31 +59,83 @@ app_plot_partition <- function(result, analysis_name) {
     return(NULL)
   }
 
-  tab <- a$variance_partition$partition_table
+  tab <- app_partitions(result)
+  tab <- tab[tab$Analysis == analysis_name, , drop = FALSE]
   tab <- tab[order(tab$Shapley_R2), ]
-  tab$Variable <- factor(tab$Variable, levels = tab$Variable)
+  wrapped <- vapply(tab$Label, wrap_label, character(1), width = 22)
+  tab$Label_axis <- factor(wrapped, levels = unique(wrapped))
 
   show_pct <- isTRUE(a$percentages_interpretable) &&
     all(is.finite(tab$Percent))
+  has_ci <- "R2_lower" %in% names(tab) && any(is.finite(tab$R2_lower))
 
-  tab$Label <- if (show_pct) {
+  tab$Text <- if (show_pct) {
     sprintf("%.1f%%  (R\u00b2 %.3f)", tab$Percent, tab$Shapley_R2)
   } else {
     sprintf("R\u00b2 %.3f", tab$Shapley_R2)
   }
+  if (has_ci) {
+    tab$Text <- paste0(tab$Text, sprintf("\n95%% CI %.0f-%.0f%%",
+                                         tab$Percent_lower,
+                                         tab$Percent_upper))
+  }
 
-  ggplot2::ggplot(tab, ggplot2::aes(x = Shapley_R2, y = Variable)) +
-    ggplot2::geom_col(fill = app_colors[[analysis_name]], width = 0.65) +
-    ggplot2::geom_text(ggplot2::aes(label = Label), hjust = -0.08,
-                       size = 4) +
-    ggplot2::scale_x_continuous(
-      limits = c(0, max(tab$Shapley_R2, 0.001) * 1.55),
-      expand = ggplot2::expansion(mult = c(0, 0))
+  xmax <- max(c(tab$Shapley_R2, if (has_ci) tab$R2_upper), 0.001,
+              na.rm = TRUE)
+
+  p <- ggplot2::ggplot(tab, ggplot2::aes(x = Shapley_R2, y = Label_axis)) +
+    ggplot2::geom_col(fill = app_colors[[analysis_name]], width = 0.65)
+
+  if (has_ci) {
+    p <- p + ggplot2::geom_errorbarh(
+      ggplot2::aes(xmin = R2_lower, xmax = R2_upper), height = 0.2,
+      colour = "grey25")
+  }
+
+  p +
+    ggplot2::geom_text(ggplot2::aes(x = if (has_ci) pmax(R2_upper,
+                                                         Shapley_R2,
+                                                         na.rm = TRUE)
+                                    else Shapley_R2,
+                                    label = Text),
+                       hjust = -0.08, size = 3.8, lineheight = 0.9) +
+    ggplot2::geom_vline(xintercept = 0, colour = "grey60") +
+    ggplot2::coord_cartesian(
+      xlim = c(min(0, if (has_ci) tab$R2_lower, tab$Shapley_R2,
+                   na.rm = TRUE), xmax * 1.7)
     ) +
     ggplot2::labs(x = "Shapley share of marginal R\u00b2", y = NULL) +
     ggplot2::theme_minimal(base_size = 14) +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
                    panel.grid.minor = ggplot2::element_blank())
+}
+
+
+# Effect of each driver in outcome units, with 95% CI.
+
+app_plot_driver_effects <- function(effects, outcome) {
+
+  if (is.null(effects) || !nrow(effects)) return(NULL)
+
+  e <- effects
+  use_day <- "Per_day" %in% names(e)
+  k <- if (use_day) 24 else 1
+  e$Row <- paste0(e$Variable, ": ", e$Comparison,
+                  ifelse(nzchar(e$Within), paste0("\n(", e$Within, ")"), ""))
+  e$Row <- factor(e$Row, levels = rev(unique(e$Row)))
+
+  ggplot2::ggplot(e, ggplot2::aes(x = Estimate * k, y = Row)) +
+    ggplot2::geom_vline(xintercept = 0, colour = "grey60") +
+    ggplot2::geom_errorbarh(ggplot2::aes(xmin = lower.CL * k,
+                                         xmax = upper.CL * k),
+                            height = 0.2, colour = "grey25") +
+    ggplot2::geom_point(size = 2.6, colour = app_colors[["driver"]]) +
+    ggplot2::labs(
+      x = paste0("Difference in ", outcome,
+                 if (use_day) " (x 24 = per day)" else ""),
+      y = NULL) +
+    ggplot2::theme_minimal(base_size = 13) +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 }
 
 

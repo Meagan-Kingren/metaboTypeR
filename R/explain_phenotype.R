@@ -13,7 +13,8 @@ explain_phenotype <- function(
       "mechanism"
     ),
     subject_var = "subject.id",
-    day_var = "exp.day"
+    day_var = "exp.day",
+    random_effects = character()
 ) {
 
   analysis_type <- match.arg(
@@ -50,7 +51,8 @@ explain_phenotype <- function(
       explanatory_covariates
     ),
     subject_var = subject_var,
-    day_var = day_var
+    day_var = day_var,
+    random_effects = random_effects
   )
 
   partition <- variance_partition(

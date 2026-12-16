@@ -15,6 +15,8 @@
 #'   for attribution.
 #' @param name Optional name used to store the analysis.
 #' @param overwrite Logical. Replace an existing result.
+#' @param random_effects Optional extra random-effect terms, e.g.
+#'   `"(1 | run_id)"`, added to every model.
 #'
 #' @return Updated metabo_analysis object.
 #'
@@ -31,7 +33,8 @@ mt_add_attribution <- function(
     adjustment_covariates = character(),
     explanatory_covariates,
     name = NULL,
-    overwrite = FALSE
+    overwrite = FALSE,
+    random_effects = character()
 ) {
 
   # --------------------------------------------------
@@ -225,7 +228,9 @@ mt_add_attribution <- function(
 
       subject_var = subject_var,
 
-      day_var = day_var
+      day_var = day_var,
+
+      random_effects = random_effects
 
     ),
 
@@ -243,7 +248,9 @@ mt_add_attribution <- function(
 
       subject_var = subject_var,
 
-      day_var = day_var
+      day_var = day_var,
+
+      random_effects = random_effects
 
     ),
 
@@ -261,7 +268,9 @@ mt_add_attribution <- function(
 
       subject_var = subject_var,
 
-      day_var = day_var
+      day_var = day_var,
+
+      random_effects = random_effects
 
     )
 
@@ -371,6 +380,8 @@ mt_add_attribution <- function(
     subject_var = subject_var,
 
     day_var = day_var,
+
+    random_effects = random_effects,
 
     calculated_at = Sys.time()
 

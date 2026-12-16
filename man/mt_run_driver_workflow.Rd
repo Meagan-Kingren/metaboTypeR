@@ -11,13 +11,30 @@ mt_run_driver_workflow(data, spec, progress = NULL)
 
 \item{spec}{List with elements outcome, subject_var,
 group_var, day_var, time_var, adjustment, drivers,
-mechanisms and include_general.}
+mechanisms and include_general, and optionally:
+\describe{
+\item{interactions}{Pairs of variables whose interaction is
+attributed as its own driver, e.g.
+\code{list(c("injury", "housing_temp"))} or
+\code{"diet:injury"}. Each variable must be a driver or an
+adjustment variable. See \code{\link[=mt_add_interactions]{mt_add_interactions()}}.}
+\item{run_var}{Run column. With 3 or more runs, every model
+gets a random intercept per run.}
+\item{split_by}{Run the whole attribution separately within
+each level of this column (e.g. at each housing
+temperature).}
+\item{bootstrap}{Number of bootstrap resamples of animals
+for confidence intervals on the shares (0 = none).}
+\item{seed}{Random seed for the bootstrap.}
+}}
 
 \item{progress}{Optional function called with a step
 message before each analysis.}
 }
 \value{
-A list of class metabo_app_result.
+A list of class metabo_app_result, or with
+\code{split_by}, a list of class metabo_app_split holding one
+result per level.
 }
 \description{
 Fit the nested attribution analyses used by the app:
@@ -29,4 +46,13 @@ general attribution of all variables together.
 \details{
 All analyses use the same observations: rows with any
 missing model variable are dropped first.
+
+R2 shares say how much of the variation in the outcome a
+variable accounts for. A factor with a large effect (such as
+housing temperature) can take most of the share even when
+another (such as injury) has a smaller but consistent,
+significant effect. To ask what drives the phenotype beyond a
+factor, put that factor in \code{adjustment}: the remaining shares
+(\code{Remaining_pct}) are then of the variance left after it. The
+result also carries effect sizes in outcome units.
 }

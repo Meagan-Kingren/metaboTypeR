@@ -11,7 +11,8 @@ mt_add_attribution(
   adjustment_covariates = character(),
   explanatory_covariates,
   name = NULL,
-  overwrite = FALSE
+  overwrite = FALSE,
+  random_effects = character()
 )
 }
 \arguments{
@@ -29,6 +30,9 @@ for attribution.}
 \item{name}{Optional name used to store the analysis.}
 
 \item{overwrite}{Logical. Replace an existing result.}
+
+\item{random_effects}{Optional extra random-effect terms, e.g.
+\code{"(1 | run_id)"}, added to every model.}
 }
 \value{
 Updated metabo_analysis object.

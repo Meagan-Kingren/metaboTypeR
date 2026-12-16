@@ -128,6 +128,37 @@ app_server <- function(input, output, session) {
                                 choices = cols, selected = drivers)
     shiny::updateSelectizeInput(session, "mechanisms",
                                 choices = cols, selected = mechanisms)
+
+    runs <- app_guess_column(cols, c("run_id", "run", "Run", "cohort"))
+    shiny::updateSelectInput(session, "drv_run_var",
+                             choices = c("(none)" = "", cols),
+                             selected = runs)
+    categorical <- cols[vapply(d, function(x) {
+      !is.numeric(x) && length(unique(x)) >= 2 && length(unique(x)) <= 12
+    }, logical(1))]
+    shiny::updateSelectInput(session, "drv_split_by",
+                             choices = c("(none)" = "", categorical),
+                             selected = "")
+  })
+
+  # Interaction choices: every pair of drivers and adjustment
+  # variables (other than the day column).
+  shiny::observe({
+    d <- current_data()
+    vars <- unique(c(as.character(input$drivers),
+                     setdiff(as.character(input$adjustment),
+                             input$day_var)))
+    vars <- intersect(vars, names(d))
+    pairs <- if (length(vars) >= 2) utils::combn(vars, 2, simplify = FALSE)
+             else list()
+    values <- vapply(pairs, paste, character(1), collapse = ":")
+    labels <- vapply(pairs, paste, character(1), collapse = " \u00d7 ")
+    keep <- shiny::isolate(input$interactions)
+    shiny::updateSelectizeInput(
+      session, "interactions",
+      choices = stats::setNames(values, labels),
+      selected = intersect(keep, values)
+    )
   })
 
   outcomes <- app_outcomes_server(input, output, session, current_data)
@@ -175,7 +206,12 @@ app_server <- function(input, output, session) {
       adjustment = as.character(input$adjustment),
       drivers = as.character(input$drivers),
       mechanisms = as.character(input$mechanisms),
-      include_general = isTRUE(input$include_general)
+      include_general = isTRUE(input$include_general),
+      interactions = as.character(input$interactions),
+      run_var = input$drv_run_var %||% "",
+      split_by = input$drv_split_by %||% "",
+      bootstrap = max(0L, as.integer(input$drv_bootstrap %||% 0L),
+                      na.rm = TRUE)
     )
   })
 
@@ -200,12 +236,17 @@ app_server <- function(input, output, session) {
   output$run_size <- shiny::renderUI({
     s <- spec()
     shiny::req(length(spec_problems()) == 0L)
-    n_models <- (if (length(s$drivers)) 2^length(s$drivers) else 0) +
+    n_drv <- length(s$drivers) + length(s$interactions)
+    n_models <- (if (n_drv) 2^n_drv else 0) +
       (if (length(s$mechanisms)) 2^length(s$mechanisms) else 0) +
-      (if (s$include_general && length(s$drivers) &&
+      (if (s$include_general && n_drv &&
            length(s$mechanisms)) {
-        2^(length(s$drivers) + length(s$mechanisms))
+        2^(n_drv + length(s$mechanisms))
       } else 0)
+    parts <- if (nzchar(s$split_by)) {
+      length(unique(stats::na.omit(current_data()[[s$split_by]])))
+    } else 1
+    n_models <- n_models * parts * (1 + s$bootstrap)
     used <- nrow(app_common_rows(current_data(), s))
     shiny::div(
       class = "alert alert-light mb-0",
@@ -213,7 +254,12 @@ app_server <- function(input, output, session) {
       paste0(
         format(used, big.mark = ","), " complete rows (",
         format(nrow(current_data()) - used, big.mark = ","),
-        " dropped for missing values), ", n_models, " mixed models."
+        " dropped for missing values), ",
+        format(n_models, big.mark = ","), " mixed models",
+        if (parts > 1) paste0(" (", parts, " subgroups)"),
+        if (s$bootstrap > 0) paste0(", including ", s$bootstrap,
+                                    " bootstrap resamples"),
+        "."
       )
     )
   })
@@ -244,7 +290,11 @@ app_server <- function(input, output, session) {
         s <- spec()
         n_steps <- (length(s$drivers) > 0) + (length(s$mechanisms) > 0) +
           (s$include_general && length(s$drivers) > 0 &&
-             length(s$mechanisms) > 0)
+             length(s$mechanisms) > 0) + 1 + s$bootstrap / 5
+        if (nzchar(s$split_by)) {
+          n_steps <- n_steps *
+            length(unique(stats::na.omit(current_data()[[s$split_by]])))
+        }
         tryCatch(
           mt_run_driver_workflow(
             current_data(), spec(),
@@ -268,6 +318,19 @@ app_server <- function(input, output, session) {
   # 4. Results
   # ----------------------------------------------------------
 
+  # With a split analysis, one part is shown at a time.
+  shown <- shiny::reactive({
+    r <- result()
+    shiny::req(r)
+    if (inherits(r, "metabo_app_split")) {
+      part <- input$results_part
+      if (is.null(part) || !part %in% names(r$results)) {
+        part <- names(r$results)[1]
+      }
+      r$results[[part]]
+    } else r
+  })
+
   output$results_body <- shiny::renderUI({
 
     if (!is.null(run_error())) {
@@ -278,15 +341,33 @@ app_server <- function(input, output, session) {
       ))
     }
 
-    r <- result()
+    full <- result()
 
-    if (is.null(r)) {
+    if (is.null(full)) {
       return(shiny::div(
         class = "alert alert-info mt-3",
         "Set up the model on the Drivers tab and press Run attribution."
       ))
     }
 
+    split_picker <- if (inherits(full, "metabo_app_split")) {
+      bslib::card(
+        class = "mt-3",
+        bslib::card_header(paste0("Analysed separately by ",
+                                  full$split_by)),
+        shiny::radioButtons(
+          "results_part", NULL, choices = names(full$results),
+          selected = shiny::isolate(input$results_part) %||%
+            names(full$results)[1],
+          inline = TRUE),
+        if (length(full$notes)) {
+          shiny::p(class = "text-muted small mb-0",
+                   paste(full$notes, collapse = " "))
+        }
+      )
+    }
+
+    r <- shown()
     att <- r$analysis$attribution
 
     partition_card <- function(nm, title, subtitle) {
@@ -302,7 +383,23 @@ app_server <- function(input, output, session) {
 
     all_warnings <- unlist(r$warnings, use.names = FALSE)
 
+    effects_card <- if (!is.null(r$effects) && nrow(r$effects)) {
+      bslib::card(
+        bslib::card_header("Effect sizes: how large is each driver's effect?"),
+        shiny::p(class = "text-muted small mb-1",
+                 "Estimated difference between groups in ", r$spec$outcome,
+                 " from one mixed model with all drivers, adjusted for the",
+                 " same variables. Interactions show the first variable's",
+                 " effect within each level of the second."),
+        shiny::plotOutput("plot_effects",
+                          height = paste0(80 + 42 * nrow(r$effects), "px")),
+        shiny::div(style = "overflow-x: auto;",
+                   shiny::tableOutput("effects_table"))
+      )
+    }
+
     shiny::tagList(
+      split_picker,
       bslib::card(
         class = "mt-3",
         bslib::card_header("Summary"),
@@ -332,9 +429,20 @@ app_server <- function(input, output, session) {
           )
         )
       ),
+      effects_card,
       partition_card(
         "general", "All variables together",
         "Drivers and mechanisms competing for the same variance."
+      ),
+      bslib::card(
+        bslib::card_header("Shares, step by step"),
+        shiny::p(class = "text-muted small mb-1",
+                 "Percent: share of each step's gain. Of remaining",
+                 " variance: share of the variance not explained by the",
+                 " adjustment variables (for mechanisms, also the",
+                 " drivers)."),
+        shiny::div(style = "overflow-x: auto;",
+                   shiny::tableOutput("partition_table"))
       ),
       bslib::card(
         bslib::card_header("Diagnostics"),
@@ -355,6 +463,7 @@ app_server <- function(input, output, session) {
         shiny::div(
           class = "d-flex gap-2 flex-wrap",
           shiny::downloadButton("dl_partitions", "Attribution table (.csv)"),
+          shiny::downloadButton("dl_effects", "Effect sizes (.csv)"),
           shiny::downloadButton("dl_summary", "Model summary (.csv)"),
           shiny::downloadButton("dl_analysis",
                                 "Full analysis object (.rds)")
@@ -364,23 +473,59 @@ app_server <- function(input, output, session) {
   })
 
   output$plot_ladder <- shiny::renderPlot({
-    shiny::req(result())
-    app_plot_ladder(result())
+    app_plot_ladder(shown())
   }, res = 96)
+
+  output$plot_effects <- shiny::renderPlot({
+    r <- shown()
+    shiny::req(r$effects)
+    app_plot_driver_effects(r$effects, r$spec$outcome)
+  }, res = 96)
+
+  output$effects_table <- shiny::renderTable({
+    r <- shown()
+    shiny::req(r$effects)
+    e <- r$effects
+    out <- data.frame(
+      Driver = e$Variable, Comparison = e$Comparison, Within = e$Within,
+      Difference = sprintf("%.3g", e$Estimate),
+      `95% CI` = sprintf("%.3g to %.3g", e$lower.CL, e$upper.CL),
+      check.names = FALSE, stringsAsFactors = FALSE)
+    if ("Per_day" %in% names(e)) {
+      out$`Per day (x 24)` <- sprintf("%.3g", e$Per_day)
+    }
+    out$p <- format_p(e$p)
+    out
+  }, striped = TRUE, spacing = "s")
+
+  output$partition_table <- shiny::renderTable({
+    p <- app_partitions(shown())
+    out <- data.frame(
+      Step = p$Analysis, Variable = p$Label,
+      R2_share = sprintf("%.4f", p$Shapley_R2),
+      `% of gain` = ifelse(is.finite(p$Percent),
+                           sprintf("%.1f", p$Percent), "-"),
+      `% of remaining variance` = sprintf("%.2f", p$Remaining_pct),
+      check.names = FALSE, stringsAsFactors = FALSE)
+    names(out)[names(out) == "R2_share"] <- "R\u00b2 share"
+    if ("Percent_lower" %in% names(p)) {
+      out$`95% CI (% of gain)` <- sprintf("%.0f to %.0f",
+                                           p$Percent_lower, p$Percent_upper)
+    }
+    out
+  }, striped = TRUE, spacing = "s")
 
   for (nm in c("driver", "mechanism", "general")) {
     local({
       this <- nm
       output[[paste0("plot_", this)]] <- shiny::renderPlot({
-        shiny::req(result())
-        app_plot_partition(result(), this)
+        app_plot_partition(shown(), this)
       }, res = 96)
     })
   }
 
   output$summary_table <- shiny::renderTable({
-    shiny::req(result())
-    tab <- app_summary_table(result())
+    tab <- app_summary_table(shown())
     tab$Seconds <- round(tab$Seconds, 1)
     tab
   }, digits = 4, striped = TRUE, spacing = "s")
@@ -388,22 +533,34 @@ app_server <- function(input, output, session) {
   output$dl_partitions <- shiny::downloadHandler(
     filename = function() "metaboTypeR_attribution.csv",
     content = function(file) {
-      utils::write.csv(app_partitions(result()), file, row.names = FALSE)
+      utils::write.csv(app_driver_export(result(), app_partitions), file,
+                       row.names = FALSE)
     }
   )
 
   output$dl_summary <- shiny::downloadHandler(
     filename = function() "metaboTypeR_model_summary.csv",
     content = function(file) {
-      utils::write.csv(app_summary_table(result()), file,
-                       row.names = FALSE)
+      utils::write.csv(app_driver_export(result(), app_summary_table),
+                       file, row.names = FALSE)
+    }
+  )
+
+  output$dl_effects <- shiny::downloadHandler(
+    filename = function() "metaboTypeR_driver_effects.csv",
+    content = function(file) {
+      utils::write.csv(app_driver_export(result(), function(r) r$effects),
+                       file, row.names = FALSE)
     }
   )
 
   output$dl_analysis <- shiny::downloadHandler(
     filename = function() "metaboTypeR_analysis.rds",
     content = function(file) {
-      saveRDS(result()$analysis, file)
+      r <- result()
+      saveRDS(if (inherits(r, "metabo_app_split")) {
+        lapply(r$results, `[[`, "analysis")
+      } else r$analysis, file)
     }
   )
 }

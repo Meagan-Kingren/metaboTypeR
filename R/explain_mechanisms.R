@@ -17,6 +17,8 @@
 #' @param day_var A single character string naming the experimental-day
 #'   variable. Defaults to `"exp.day"`.
 #'
+#' @param random_effects Optional extra random-effect terms, e.g.
+#'   `"(1 | run_id)"`, added to every model.
 #' @return An object of class `metabo_phenotype` containing the fitted model,
 #'   conditional Shapley variance partition, numerical stability diagnostics,
 #'   and generated interpretation.
@@ -55,7 +57,8 @@ explain_mechanisms <- function(
     adjustment_covariates,
     mechanism_variables,
     subject_var = "subject.id",
-    day_var = "exp.day"
+    day_var = "exp.day",
+    random_effects = character()
 ) {
 
   explain_phenotype(
@@ -67,6 +70,7 @@ explain_mechanisms <- function(
       mechanism_variables,
     analysis_type = "mechanism",
     subject_var = subject_var,
-    day_var = day_var
+    day_var = day_var,
+    random_effects = random_effects
   )
 }
