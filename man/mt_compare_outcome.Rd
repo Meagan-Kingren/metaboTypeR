@@ -10,41 +10,63 @@ mt_compare_outcome(
   factors,
   body_mass = "auto",
   day = c("linear", "factor", "none"),
-  day_range = NULL
+  day_range = NULL,
+  covariates = NULL,
+  run_effect = TRUE,
+  check_slopes = TRUE
 )
 }
 \arguments{
 \item{table}{Output of \code{\link[=mt_phase_table]{mt_phase_table()}} (only full phases
-are used) or \code{\link[=mt_daily_table]{mt_daily_table()}}.}
+are used), \code{\link[=mt_daily_table]{mt_daily_table()}}, \code{\link[=mt_rhythm_table]{mt_rhythm_table()}} or
+\code{\link[=mt_rhythm_stability]{mt_rhythm_stability()}}.}
 
-\item{outcome}{Outcome key from \code{\link[=mt_outcome_catalog]{mt_outcome_catalog()}}.}
+\item{outcome}{Outcome column.}
 
 \item{factors}{Group factors, e.g. \code{c("injury", "housing_temp")}.}
 
-\item{body_mass}{Body mass column to adjust for, or \code{NULL}
-for no adjustment. \code{"auto"} uses the hourly QC'd body
-mass (\code{BodyMass_hourly}), then the macro's \code{BodyMass}, if
-the outcome's catalog entry asks for adjustment.}
+\item{body_mass}{Kept for compatibility: a body mass column,
+\code{NULL}, or \code{"auto"}. Ignored when \code{covariates} is given.
+\code{"auto"} follows the outcome catalog: energy outcomes are
+adjusted for lean mass (\code{LeanMass_g}) if available,
+otherwise hourly QC'd body mass.}
 
 \item{day}{How experimental day enters the model:
 \code{"linear"} (default), \code{"factor"} or \code{"none"}.}
 
 \item{day_range}{Optional length-2 range of
 \code{exp.phase_day} to analyse.}
+
+\item{covariates}{Character vector of covariate columns,
+e.g. \code{"LeanMass_g"} or \code{c("LeanMass_g", "FatMass_g")};
+\code{character()} for none.}
+
+\item{run_effect}{Include run (\code{run_id}) as a random
+intercept when there are 3 or more runs.}
+
+\item{check_slopes}{Test equal covariate slopes across groups.}
 }
 \value{
 A list of class \code{metabo_outcome_comparison} with
-\code{model}, \code{anova}, \code{emmeans}, \code{contrasts}, \code{body_mass}
-(column, mean and slope), \code{formula}, \code{n_subjects}, \code{n_obs},
-\code{singular} and \code{data}.
+\code{model}, \code{anova}, \code{emmeans}, \code{contrasts}, \code{covariates}
+(column, mean and slope), \code{slope_check}, \code{body_mass} (the
+first covariate, for compatibility), \code{formula}, \code{run_effect},
+\code{notes}, \code{n_subjects}, \code{n_obs}, \code{singular}, \code{mixed} and
+\code{data}.
 }
 \description{
 Fit a linear mixed model of one outcome on the chosen group
 factors (all interactions), with light/dark phase when the
-table is phase-level, experimental day, and optionally body
-mass as a covariate (ANCOVA), with a random intercept per
-animal. Report the ANOVA table (type III, Satterthwaite
+table is phase-level, experimental day, and optionally
+covariates such as lean mass or body mass (ANCOVA). Random
+intercepts for animal and, when there are 3 or more runs,
+for run. Report the ANOVA table (type III, Satterthwaite
 degrees of freedom), estimated marginal means at the mean
-body mass and mean day, and pairwise group contrasts (Tukey
-adjusted) within each phase.
+covariate values and mean day, and pairwise group contrasts
+(Tukey adjusted) within each phase.
+}
+\details{
+When covariates are used, a second model with group x
+covariate terms tests whether the covariate slopes are equal
+across groups, as ANCOVA assumes.
 }

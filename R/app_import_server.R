@@ -54,6 +54,33 @@ app_import_server <- function(input, output, session) {
     )
   })
 
+  body_comp <- shiny::reactive({
+    if (is.null(input$bodycomp_file)) return(NULL)
+    tryCatch(
+      utils::read.csv(input$bodycomp_file$datapath, check.names = FALSE,
+                      stringsAsFactors = FALSE,
+                      fileEncoding = "UTF-8-BOM"),
+      error = function(e) NULL
+    )
+  })
+
+  shiny::observeEvent(body_comp(), {
+    bc <- body_comp()
+    cols <- names(bc)[nzchar(names(bc))]
+    guess <- guess_body_composition_cols(bc)
+    shiny::updateSelectInput(
+      session, "bc_id_col", choices = cols,
+      selected = app_guess_column(cols, c("Animal", "animal", "subject.id",
+                                          "ID", "Mouse"))
+    )
+    shiny::updateSelectInput(session, "bc_lean_col",
+                             choices = c("(none)" = "", cols),
+                             selected = guess[["lean"]])
+    shiny::updateSelectInput(session, "bc_fat_col",
+                             choices = c("(none)" = "", cols),
+                             selected = guess[["fat"]])
+  })
+
   circadian <- shiny::reactive({
     if (is.null(input$circadian_file)) return(NULL)
     tryCatch(
@@ -299,6 +326,10 @@ app_import_server <- function(input, output, session) {
           exclude_values = as.character(input$excl_values),
           exclude_animals = as.character(input$excl_animals),
           qc = isTRUE(input$do_qc),
+          body_composition = body_comp(),
+          body_composition_id = input$bc_id_col %||% "Animal",
+          lean_col = input$bc_lean_col %||% "",
+          fat_col = input$bc_fat_col %||% "",
           circadian = circadian(),
           circadian_id_col = input$circ_id_col %||% "Animal",
           circadian_day_col = input$circ_day_col %||% "Day",

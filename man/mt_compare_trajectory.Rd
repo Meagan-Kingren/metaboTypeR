@@ -16,7 +16,10 @@ mt_compare_trajectory(
   scale = c("change", "percent"),
   day_range = NULL,
   random_slope = TRUE,
-  contrasts = c("first", "all")
+  contrasts = c("first", "all"),
+  covariates = NULL,
+  run_effect = TRUE,
+  check_slopes = TRUE
 )
 }
 \arguments{
@@ -34,8 +37,8 @@ or \code{\link[=mt_rhythm_table]{mt_rhythm_table()}}.}
 
 \item{phase}{For phase tables, \code{"Light"} or \code{"Dark"}.}
 
-\item{body_mass}{Body mass column, \code{"auto"} (as in
-\code{\link[=mt_compare_outcome]{mt_compare_outcome()}}) or \code{NULL}.}
+\item{body_mass}{Kept for compatibility (as in
+\code{\link[=mt_compare_outcome]{mt_compare_outcome()}}); ignored when \code{covariates} is given.}
 
 \item{reference_day}{Optional day to express values
 relative to, per animal. Its rows are then left out.}
@@ -52,6 +55,14 @@ If the fit is singular it is dropped automatically.}
 the levels of the first factor within each level of the
 others (e.g. burn vs sham at each housing temperature);
 \code{"all"} compares every pair of group combinations.}
+
+\item{covariates}{Covariate columns (ANCOVA), e.g.
+\code{"LeanMass_g"}; \code{character()} for none.}
+
+\item{run_effect}{Include run as a random intercept when
+there are 3 or more runs.}
+
+\item{check_slopes}{Test equal covariate slopes across groups.}
 }
 \value{
 A list of class \code{metabo_trajectory} with \code{model},

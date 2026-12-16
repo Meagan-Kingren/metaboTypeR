@@ -182,6 +182,9 @@ app_run_qc_logged <- function(data, config) {
 #' 4. [add_metadata()] joins the metadata table, if given.
 #' 5. Excluded groups and animals are removed.
 #' 6. [assign_circadian()] and, if `qc = TRUE`, [run_qc()].
+#' 5b. Lean and fat mass are added from `body_composition` (or
+#'    from lean/fat columns in `metadata`) with
+#'    [mt_add_body_composition()].
 #' 7. If `circadian` is given, [merge_circadian()] joins the
 #'    macro's 12-hour summaries, renumbered from each run's
 #'    start time, and [mt_circadian_agreement()] checks the
@@ -211,6 +214,14 @@ app_run_qc_logged <- function(data, config) {
 #' @param qc Run [run_qc()].
 #' @param config A [metabo_config()] object. Required: it sets
 #'   the light schedule and the QC thresholds.
+#' @param body_composition Optional data frame of per-animal
+#'   lean and fat mass (e.g. DEXA), matched on `animal_col` or
+#'   `subject.id`. Without it, lean/fat mass columns in
+#'   `metadata` are used if present.
+#' @param body_composition_id Animal identifier in
+#'   `body_composition`.
+#' @param lean_col,fat_col Lean and fat mass columns in
+#'   `body_composition`; guessed from names when `NULL`.
 #' @param circadian Optional circadian summary data frame from
 #'   the macro, with one row per animal, `Day` and `Cycle`.
 #' @param circadian_id_col Animal identifier in `circadian`. It
@@ -244,6 +255,10 @@ mt_import_runs <- function(
     exclude_animals = character(),
     qc = TRUE,
     config,
+    body_composition = NULL,
+    body_composition_id = "Animal",
+    lean_col = NULL,
+    fat_col = NULL,
     circadian = NULL,
     circadian_id_col = "Animal",
     circadian_day_col = "Day",
@@ -458,6 +473,35 @@ mt_import_runs <- function(
     }
   }
 
+  # ----------------------------------------------------------
+  # 5b. Body composition (lean and fat mass)
+  # ----------------------------------------------------------
+
+  if (!is.null(body_composition)) {
+    aligned <- mt_add_body_composition(
+      aligned, body_composition, data_id = animal_col,
+      id_col = body_composition_id, lean_col = lean_col, fat_col = fat_col
+    )
+    notes <- c(notes, attr(aligned, "body_composition_notes"))
+    attr(aligned, "body_composition_notes") <- NULL
+  } else if (!is.null(metadata) &&
+             !any(c("LeanMass_g", "FatMass_g") %in% names(aligned))) {
+    guess <- guess_body_composition_cols(metadata)
+    if (nzchar(guess[["lean"]]) && guess[["lean"]] %in% names(aligned)) {
+      aligned$LeanMass_g <- as.numeric(aligned[[guess[["lean"]]]])
+    }
+    if (nzchar(guess[["fat"]]) && guess[["fat"]] %in% names(aligned)) {
+      aligned$FatMass_g <- as.numeric(aligned[[guess[["fat"]]]])
+    }
+    used <- guess[nzchar(guess) & guess %in% names(aligned)]
+    if (length(used)) {
+      notes <- c(notes, paste0(
+        "Body composition from metadata: ",
+        paste0(names(used), " mass from '", used, "'", collapse = " and "),
+        "."))
+    }
+  }
+
   if (!"subject.id" %in% names(aligned)) {
     aligned$subject.id <- aligned[[animal_col]]
     notes <- c(notes, paste0(
@@ -641,6 +685,8 @@ mt_import_runs <- function(
         exclude_animals = exclude_animals,
         qc = qc,
         circadian = !is.null(circadian),
+        body_composition = any(c("LeanMass_g", "FatMass_g") %in%
+                                 names(aligned)),
         config = config,
         run_table = runs
       )

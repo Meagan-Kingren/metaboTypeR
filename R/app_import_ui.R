@@ -46,6 +46,26 @@ app_import_ui <- function() {
                             "to the animal column of the data files.")
           ),
           bslib::accordion_panel(
+            "Body composition (DEXA)",
+            shiny::fileInput("bodycomp_file", NULL, accept = ".csv",
+                             placeholder = "Lean / fat mass .csv"),
+            shiny::selectInput("bc_id_col", "Animal column", choices = NULL),
+            shiny::div(
+              class = "d-flex gap-2",
+              shiny::selectInput("bc_lean_col", "Lean mass (g)",
+                                 choices = NULL),
+              shiny::selectInput("bc_fat_col", "Fat mass (g)",
+                                 choices = NULL)
+            ),
+            shiny::helpText(
+              "One row per animal, e.g. a DEXA or EchoMRI scan before the",
+              "experiment. Matched on the animal column or subject.id.",
+              "Lean/fat mass columns in the metadata file are used if no",
+              "file is given. Energy expenditure is then adjusted for lean",
+              "mass by default."
+            )
+          ),
+          bslib::accordion_panel(
             "Circadian summary",
             shiny::fileInput("circadian_file", NULL, accept = ".csv",
                              placeholder = "Macro circadian .csv"),

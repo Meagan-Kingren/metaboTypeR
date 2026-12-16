@@ -53,8 +53,8 @@ app_trajectory_ui <- function() {
           "input.tr_scale != 'raw'",
           shiny::numericInput("tr_ref_day", "Reference day", 1, step = 1)
         ),
-        shiny::checkboxInput("tr_adjust",
-                             "Adjust for body mass (ANCOVA)", FALSE),
+        shiny::selectInput("tr_cov", "Adjust for (ANCOVA)",
+                           choices = c("None" = "")),
         bslib::accordion(
           open = FALSE,
           bslib::accordion_panel(
@@ -73,6 +73,8 @@ app_trajectory_ui <- function() {
             ),
             shiny::checkboxInput("tr_slope",
                                  "Random day slope per animal", TRUE),
+            shiny::checkboxInput("tr_run_effect",
+                                 "Run as a random effect (3+ runs)", TRUE),
             shiny::radioButtons(
               "tr_contrasts", "Day-by-day comparisons",
               choices = c("First factor within the others" = "first",

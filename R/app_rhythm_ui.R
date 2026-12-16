@@ -33,6 +33,8 @@ app_rhythm_ui <- function() {
                           "Leave out" = "none"),
               selected = "linear"
             ),
+            shiny::checkboxInput("rh_run_effect",
+                                 "Run as a random effect (3+ runs)", TRUE),
             shiny::numericInput("rh_min_hours",
                                 "Hours needed for a day", 20,
                                 min = 12, max = 24),

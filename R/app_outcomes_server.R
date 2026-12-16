@@ -116,11 +116,13 @@ app_outcomes_server <- function(input, output, session, current_data) {
                              selected = rows$key[1])
   })
 
-  shiny::observeEvent(input$oc_outcome, {
+  shiny::observeEvent(list(input$oc_outcome, active_table()), {
     row <- catalog()[catalog()$key == input$oc_outcome, , drop = FALSE]
     if (nrow(row)) {
-      shiny::updateCheckboxInput(session, "oc_adjust",
-                                 value = isTRUE(row$body_mass))
+      tab <- active_table()
+      shiny::updateSelectInput(
+        session, "oc_cov", choices = covariate_choices(tab),
+        selected = default_covariate(tab, row$body_mass))
     }
   })
 
@@ -185,7 +187,8 @@ app_outcomes_server <- function(input, output, session, current_data) {
   # A new outcome or setting clears the previous result.
   shiny::observeEvent(
     list(input$oc_outcome, input$oc_level, input$oc_factors,
-         input$oc_days, input$oc_adjust, input$oc_day_model,
+         input$oc_days, input$oc_cov, input$oc_day_model,
+         input$oc_run_effect,
          phase_table()),
     {
       comparison(NULL)
@@ -204,13 +207,10 @@ app_outcomes_server <- function(input, output, session, current_data) {
           active_table(),
           outcome = input$oc_outcome,
           factors = input$oc_factors,
-          body_mass = if (isTRUE(input$oc_adjust)) {
-            c("BodyMass_hourly", "BodyMass")[
-              c("BodyMass_hourly", "BodyMass") %in%
-                names(active_table())][1]
-          } else NULL,
+          covariates = parse_covariates(input$oc_cov),
           day = input$oc_day_model %||% "linear",
-          day_range = input$oc_days
+          day_range = input$oc_days,
+          run_effect = !isFALSE(input$oc_run_effect)
         ),
         error = function(e) {
           comparison_error(conditionMessage(e))
@@ -219,18 +219,13 @@ app_outcomes_server <- function(input, output, session, current_data) {
       )
     })
 
-    if (isTRUE(input$oc_adjust) && !is.null(out) &&
-        is.null(out$body_mass$column)) {
-      comparison_error("No body mass column is available for adjustment.")
-    }
-
     comparison(out)
   })
 
   output$oc_results <- shiny::renderUI({
     comparison_results_ui(comparison(), comparison_error(), "oc",
                           input$subject_var,
-                          adjust = isTRUE(input$oc_adjust))
+                          adjust = nzchar(input$oc_cov %||% ""))
   })
 
   register_comparison_outputs(output, "oc", comparison,
@@ -331,9 +326,16 @@ app_comparison_export <- function(r) {
 
 
 readable_formula <- function(r, subject_var = "animal") {
-  f <- r$formula
+  f <- gsub("\\s+", " ", r$formula)
   f <- sub("^\\.y", r$outcome, f)
-  f <- gsub("\\.mass", "body_mass", f)
-  f <- gsub("\\.day", "day", f)
-  gsub("\\.subject", subject_var %||% "animal", f)
+  cov <- r$covariates
+  if (!is.null(cov) && nrow(cov)) {
+    for (i in seq_len(nrow(cov))) {
+      f <- replace_internal(f, cov$Term[i], cov$Column[i])
+    }
+  }
+  f <- replace_internal(f, ".mass", "body_mass")
+  f <- replace_internal(f, ".day", "day")
+  f <- replace_internal(f, ".run", "run")
+  replace_internal(f, ".subject", subject_var %||% "animal")
 }

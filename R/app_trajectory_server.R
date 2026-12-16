@@ -45,13 +45,15 @@ app_trajectory_server <- function(input, output, session, current_data,
     )
   })
 
-  shiny::observeEvent(list(input$tr_outcome, input$tr_source), {
+  shiny::observeEvent(list(input$tr_outcome, input$tr_source,
+                           source_table()), {
     row <- catalog()[catalog()$key == input$tr_outcome, , drop = FALSE]
-    shiny::updateCheckboxInput(
-      session, "tr_adjust",
-      value = identical(input$tr_source, "outcome") && nrow(row) == 1L &&
-        isTRUE(row$body_mass)
-    )
+    tab <- source_table()
+    adjust <- identical(input$tr_source, "outcome") && nrow(row) == 1L &&
+      isTRUE(row$body_mass)
+    shiny::updateSelectInput(session, "tr_cov",
+                             choices = covariate_choices(tab),
+                             selected = default_covariate(tab, adjust))
   })
 
   shiny::observeEvent(current_data(), {
@@ -186,7 +188,8 @@ app_trajectory_server <- function(input, output, session, current_data,
   shiny::observeEvent(
     list(input$tr_source, input$tr_outcome, input$tr_level,
          input$tr_rh_variable, input$tr_rh_metric, input$tr_factors,
-         input$tr_days, input$tr_scale, input$tr_ref_day, input$tr_adjust,
+         input$tr_days, input$tr_scale, input$tr_ref_day, input$tr_cov,
+         input$tr_run_effect,
          input$tr_time, input$tr_df, input$tr_slope, input$tr_contrasts,
          current_data()),
     {
@@ -212,10 +215,8 @@ app_trajectory_server <- function(input, output, session, current_data,
                       !identical(input$tr_level, "day")) {
             input$tr_level
           } else NULL,
-          body_mass = if (isTRUE(input$tr_adjust)) {
-            c("BodyMass_hourly", "BodyMass")[
-              c("BodyMass_hourly", "BodyMass") %in% names(tab)][1]
-          } else NULL,
+          covariates = parse_covariates(input$tr_cov),
+          run_effect = !isFALSE(input$tr_run_effect),
           reference_day = if (identical(input$tr_scale, "raw")) NULL else
             input$tr_ref_day,
           scale = if (identical(input$tr_scale, "percent")) "percent" else
@@ -230,10 +231,6 @@ app_trajectory_server <- function(input, output, session, current_data,
         }
       )
     })
-    if (isTRUE(input$tr_adjust) && !is.null(out) &&
-        is.null(out$body_mass$column)) {
-      trajectory_error("No body mass column is available for adjustment.")
-    }
     trajectory(out)
   })
 
@@ -279,7 +276,6 @@ app_trajectory_server <- function(input, output, session, current_data,
     r <- trajectory()
     if (is.null(r)) return(NULL)
 
-    bm <- r$body_mass
     div_days <- trajectory_divergent_days(r)
 
     shiny::tagList(
@@ -294,17 +290,16 @@ app_trajectory_server <- function(input, output, session, current_data,
           class = "small mb-2",
           format(r$n_obs, big.mark = ","), " observations from ",
           r$n_subjects, " animals; ",
-          if (r$random_slope) "random intercept and day slope per animal. " else
-            "random intercept per animal. ",
-          if (!is.null(bm$column)) {
-            sprintf("Adjusted for body mass (%s, mean %.1f g). ", bm$column,
-                    bm$mean)
-          },
+          if (r$random_slope) "random intercept and day slope per animal" else
+            "random intercept per animal",
+          if (isTRUE(r$run_effect)) ", random intercept per run. " else ". ",
+          covariate_sentence(r$covariates),
           if (isTRUE(r$singular)) {
             shiny::span(class = "text-danger",
                         "The fit is singular: treat with caution.")
           }
         ),
+        if (!is.null(r$slope_check)) slope_check_line(r$slope_check),
         shiny::p(class = "small text-muted mb-2", "Model: ",
                  shiny::code(readable_trajectory_formula(r, input$subject_var))),
         bslib::layout_columns(
@@ -389,13 +384,21 @@ app_trajectory_server <- function(input, output, session, current_data,
 
 
 readable_trajectory_formula <- function(r, subject_var = "animal") {
-  f <- r$formula
+  f <- gsub("\\s+", " ", r$formula)
   f <- sub("^\\.y", r$outcome, f)
+  cov <- r$covariates
+  if (!is.null(cov) && nrow(cov)) {
+    for (i in seq_len(nrow(cov))) {
+      f <- replace_internal(f, cov$Term[i], cov$Column[i])
+    }
+  }
   f <- gsub("splines::ns\\(\\.t, df = ([0-9]+)\\)", "spline(day, df = \\1)", f)
   f <- gsub("factor\\(\\.t\\)", "factor(day)", f)
-  f <- gsub("\\.tc|\\.t", "day", f)
-  f <- gsub("\\.mass", "body_mass", f)
-  gsub("\\.subject", subject_var %||% "animal", f)
+  f <- replace_internal(f, ".tc", "day")
+  f <- replace_internal(f, ".t", "day")
+  f <- replace_internal(f, ".mass", "body_mass")
+  f <- replace_internal(f, ".run", "run")
+  replace_internal(f, ".subject", subject_var %||% "animal")
 }
 
 

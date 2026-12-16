@@ -16,6 +16,10 @@ mt_import_runs(
   exclude_animals = character(),
   qc = TRUE,
   config,
+  body_composition = NULL,
+  body_composition_id = "Animal",
+  lean_col = NULL,
+  fat_col = NULL,
   circadian = NULL,
   circadian_id_col = "Animal",
   circadian_day_col = "Day",
@@ -54,6 +58,17 @@ for no limit on either side.}
 
 \item{config}{A \code{\link[=metabo_config]{metabo_config()}} object. Required: it sets
 the light schedule and the QC thresholds.}
+
+\item{body_composition}{Optional data frame of per-animal
+lean and fat mass (e.g. DEXA), matched on \code{animal_col} or
+\code{subject.id}. Without it, lean/fat mass columns in
+\code{metadata} are used if present.}
+
+\item{body_composition_id}{Animal identifier in
+\code{body_composition}.}
+
+\item{lean_col, fat_col}{Lean and fat mass columns in
+\code{body_composition}; guessed from names when \code{NULL}.}
 
 \item{circadian}{Optional circadian summary data frame from
 the macro, with one row per animal, \code{Day} and \code{Cycle}.}
@@ -97,6 +112,9 @@ and \code{exp.day} from each run's start time.
 \item \code{\link[=add_metadata]{add_metadata()}} joins the metadata table, if given.
 \item Excluded groups and animals are removed.
 \item \code{\link[=assign_circadian]{assign_circadian()}} and, if \code{qc = TRUE}, \code{\link[=run_qc]{run_qc()}}.
+5b. Lean and fat mass are added from \code{body_composition} (or
+from lean/fat columns in \code{metadata}) with
+\code{\link[=mt_add_body_composition]{mt_add_body_composition()}}.
 \item If \code{circadian} is given, \code{\link[=merge_circadian]{merge_circadian()}} joins the
 macro's 12-hour summaries, renumbered from each run's
 start time, and \code{\link[=mt_circadian_agreement]{mt_circadian_agreement()}} checks the

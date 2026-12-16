@@ -305,7 +305,8 @@ testthat::test_that("Outcomes tab builds tables and fits a comparison", {
       lights_on = 7, lights_off = 19,
       oc_domain = "Energy expenditure", oc_outcome = "TEE",
       oc_level = "phase", oc_factors = "injury",
-      oc_days = c(1, 4), oc_adjust = TRUE, oc_day_model = "linear"
+      oc_days = c(1, 4), oc_cov = "BodyMass_hourly", oc_day_model = "linear",
+      oc_run_effect = TRUE
     )
 
     session$setInputs(oc_run = 1)

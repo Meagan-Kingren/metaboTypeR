@@ -5,6 +5,32 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Model validity
+
+- **Lean and fat mass.** New `mt_add_body_composition()` joins per-animal
+  body composition (e.g. DEXA) as `LeanMass_g` and `FatMass_g`, matched on the
+  animal column or `subject.id`, with column names guessed. The Import & align
+  tab has a Body composition panel; lean/fat columns in the metadata file are
+  used when no file is given. `mt_import_runs()` gains `body_composition`,
+  `body_composition_id`, `lean_col` and `fat_col`.
+- **Covariates (ANCOVA).** `mt_compare_outcome()` and
+  `mt_compare_trajectory()` take `covariates` (one or more columns). Energy
+  outcomes are adjusted for lean mass by default when available, otherwise
+  hourly body mass. Any numeric per-animal value (lean, fat or body mass at
+  injury, organ masses) is carried through the phase, daily and rhythm tables
+  and offered in the app's "Adjust for" menu.
+- **Equal-slopes check.** With covariates, a second model tests group x
+  covariate slopes; unequal slopes produce a note explaining that adjusted
+  means then depend on the covariate value.
+- **Run as a random effect.** With 3 or more runs, models include a random
+  intercept per run (`run_effect = TRUE`), dropped with a note when runs do
+  not differ. A note flags factors confounded with run. In the burn data every
+  run is entirely RT or TN, so housing temperature is confounded with run;
+  accounting for run sharpens the injury effect on TEE (p 0.12 -> 0.009).
+- Model convergence warnings are reported as notes in the results instead of
+  only in the R console.
+- The `body_mass` argument of the comparison functions still works.
+
 ## Trajectories
 
 - New **Trajectories** tab: how any outcome (per day, or per light or dark

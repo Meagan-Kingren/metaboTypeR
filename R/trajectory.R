@@ -31,8 +31,8 @@
 #' @param time `"spline"`, `"factor"` or `"linear"`.
 #' @param df Spline degrees of freedom (2-6).
 #' @param phase For phase tables, `"Light"` or `"Dark"`.
-#' @param body_mass Body mass column, `"auto"` (as in
-#'   [mt_compare_outcome()]) or `NULL`.
+#' @param body_mass Kept for compatibility (as in
+#'   [mt_compare_outcome()]); ignored when `covariates` is given.
 #' @param reference_day Optional day to express values
 #'   relative to, per animal. Its rows are then left out.
 #' @param scale With `reference_day`: `"change"` (value minus
@@ -40,6 +40,11 @@
 #' @param day_range Optional range of days.
 #' @param random_slope Include a random day slope per animal.
 #'   If the fit is singular it is dropped automatically.
+#' @param covariates Covariate columns (ANCOVA), e.g.
+#'   `"LeanMass_g"`; `character()` for none.
+#' @param run_effect Include run as a random intercept when
+#'   there are 3 or more runs.
+#' @param check_slopes Test equal covariate slopes across groups.
 #' @param contrasts Day-by-day differences: `"first"` compares
 #'   the levels of the first factor within each level of the
 #'   others (e.g. burn vs sham at each housing temperature);
@@ -66,7 +71,10 @@ mt_compare_trajectory <- function(
     scale = c("change", "percent"),
     day_range = NULL,
     random_slope = TRUE,
-    contrasts = c("first", "all")
+    contrasts = c("first", "all"),
+    covariates = NULL,
+    run_effect = TRUE,
+    check_slopes = TRUE
 ) {
 
   time <- match.arg(time)
@@ -97,14 +105,8 @@ mt_compare_trajectory <- function(
          call. = FALSE)
   }
 
-  if (identical(body_mass, "auto")) {
-    wants <- catalog$body_mass[catalog$key == outcome]
-    body_mass <- if (length(wants) && isTRUE(wants)) {
-      c("BodyMass_hourly", "BodyMass")[
-        c("BodyMass_hourly", "BodyMass") %in% names(table)][1]
-    } else NULL
-    if (!length(body_mass) || is.na(body_mass)) body_mass <- NULL
-  }
+  covariates <- resolve_covariates(covariates, body_mass, catalog,
+                                   outcome, table)
 
   d <- as.data.frame(table, stringsAsFactors = FALSE)
 
@@ -124,7 +126,7 @@ mt_compare_trajectory <- function(
              d$exp.phase_day <= day_range[2], , drop = FALSE]
   }
 
-  needed <- c(outcome, factors, subject_var, "exp.phase_day", body_mass)
+  needed <- c(outcome, factors, subject_var, "exp.phase_day", covariates)
   d <- d[stats::complete.cases(d[, needed, drop = FALSE]), , drop = FALSE]
 
   # Values relative to a reference day, per animal.
@@ -181,51 +183,34 @@ mt_compare_trajectory <- function(
   fixed <- paste0(".y ~ (", paste(factors, collapse = " * "), ") * ",
                   time_term)
 
-  mass_mean <- NA_real_
-
-  if (!is.null(body_mass)) {
-    mass_mean <- mean(d[[body_mass]])
-    d$.mass <- d[[body_mass]] - mass_mean
-    fixed <- paste(fixed, "+ .mass")
+  cov <- model_covariates(d, covariates)
+  d <- cov$d
+  if (length(cov$terms)) {
+    fixed <- paste(fixed, "+", paste(cov$terms, collapse = " + "))
   }
+
+  run <- model_run_check(d, run_effect, factors)
+  notes <- c(notes, run$notes)
+  if (run$use) d$.run <- factor(d$run_id)
 
   old <- options(contrasts = c("contr.sum", "contr.poly"))
   on.exit(options(old), add = TRUE)
 
-  fit <- function(slope) {
-    f <- stats::as.formula(paste(
-      fixed, if (slope) "+ (1 + .tc | .subject)" else "+ (1 | .subject)"
-    ))
-    # Formula and data go into the call itself, so emmeans can
-    # recover them without looking up names in other environments.
-    m <- suppressMessages(do.call(lmerTest::lmer, list(
-      formula = f, data = d,
-      control = lme4::lmerControl(optimizer = "bobyqa",
-                                  optCtrl = list(maxfun = 2e5))
-    )))
-    list(model = m, formula = f)
-  }
+  fit <- fit_metabo_model(fixed, d,
+                          subject = if (isTRUE(random_slope)) "slope" else
+                            "intercept",
+                          run = run$use)
+  model <- fit$model
+  notes <- c(notes, fit$notes)
+  used_slope <- fit$subject == "slope"
 
-  used_slope <- isTRUE(random_slope)
-  res <- fit(used_slope)
+  anova_table <- model_anova(model, cov$info)
 
-  if (used_slope && lme4::isSingular(res$model)) {
-    used_slope <- FALSE
-    res <- fit(FALSE)
-    notes <- c(notes, paste(
-      "The random day slope per animal was dropped because the fit was",
-      "singular (animals' slopes did not vary beyond what the group",
-      "trajectories explain)."))
-  }
-
-  model <- res$model
-
-  anova_table <- as.data.frame(stats::anova(model, type = 3))
-  anova_table <- data.frame(Effect = rownames(anova_table), anova_table,
-                            check.names = FALSE, row.names = NULL)
-  anova_table$Effect <- gsub("splines::ns\\(\\.t, df = [0-9]+\\)|factor\\(\\.t\\)|\\.t",
-                             "Day", anova_table$Effect)
-  anova_table$Effect <- gsub("\\.mass", "Body mass", anova_table$Effect)
+  cov_info <- model_covariate_slopes(model, cov$info)
+  slope_check <- if (isTRUE(check_slopes) && nrow(cov_info)) {
+    model_slope_check(fixed, d, factors, cov$info, fit$subject, fit$run)
+  } else NULL
+  notes <- c(notes, slope_check_notes(slope_check))
 
   spec <- stats::as.formula(paste("~", paste(factors, collapse = " * "),
                                   "| .t"))
@@ -281,8 +266,6 @@ mt_compare_trajectory <- function(
                          Mean = obs$x[, "mean"], SE = obs$x[, "se"],
                          N = obs$x[, "n"])
 
-  slope <- if (!is.null(body_mass)) lme4::fixef(model)[[".mass"]] else
-    NA_real_
 
   structure(
     list(
@@ -292,7 +275,7 @@ mt_compare_trajectory <- function(
       contrasts = contrast_table,
       contrast_type = contrasts,
       observed = observed,
-      formula = paste(deparse(res$formula), collapse = " "),
+      formula = paste(deparse(fit$formula), collapse = " "),
       outcome = outcome,
       factors = factors,
       time = time,
@@ -300,8 +283,14 @@ mt_compare_trajectory <- function(
       phase = phase,
       reference_day = reference_day,
       scale = if (is.null(reference_day)) "raw" else scale,
-      body_mass = list(column = body_mass, mean = mass_mean,
-                       slope = slope),
+      covariates = cov_info,
+      slope_check = slope_check,
+      body_mass = list(
+        column = if (nrow(cov_info)) cov_info$Column[1] else NULL,
+        mean = if (nrow(cov_info)) cov_info$Mean[1] else NA_real_,
+        slope = if (nrow(cov_info)) cov_info$Slope[1] else NA_real_
+      ),
+      run_effect = fit$run,
       random_slope = used_slope,
       n_subjects = nlevels(d$.subject),
       n_obs = nrow(d),

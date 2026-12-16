@@ -28,8 +28,8 @@ app_outcomes_ui <- function() {
                               choices = NULL, multiple = TRUE),
         shiny::sliderInput("oc_days", "Experimental days",
                            min = 1, max = 2, value = c(1, 2), step = 1),
-        shiny::checkboxInput("oc_adjust",
-                             "Adjust for body mass (ANCOVA)", TRUE),
+        shiny::selectInput("oc_cov", "Adjust for (ANCOVA)",
+                           choices = c("None" = "")),
         bslib::accordion(
           open = FALSE,
           bslib::accordion_panel(
@@ -41,6 +41,8 @@ app_outcomes_ui <- function() {
                           "Leave out" = "none"),
               selected = "linear"
             ),
+            shiny::checkboxInput("oc_run_effect",
+                                 "Run as a random effect (3+ runs)", TRUE),
             shiny::helpText(
               "Phases with fewer than 10 hours of data (partial",
               "phases at the start and end of a run) are left out."

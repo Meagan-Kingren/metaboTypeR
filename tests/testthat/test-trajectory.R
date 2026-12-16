@@ -240,7 +240,8 @@ testthat::test_that("Trajectories tab fits outcome and rhythm trajectories", {
       tr_source = "outcome", tr_domain = "Body mass",
       tr_outcome = "BodyMass_hourly", tr_level = "day",
       tr_factors = "injury", tr_days = c(1, 6), tr_scale = "raw",
-      tr_ref_day = 1, tr_adjust = FALSE, tr_time = "spline", tr_df = 3,
+      tr_ref_day = 1, tr_cov = "", tr_time = "spline", tr_df = 3,
+      tr_run_effect = TRUE,
       tr_slope = TRUE, tr_contrasts = "first"
     )
 

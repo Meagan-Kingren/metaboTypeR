@@ -306,6 +306,20 @@ mt_phase_table <- function(
     out[[col]] <- data[[col]][first]
   }
 
+  # Numeric animal-level covariates (lean mass, fat mass, ...).
+  animal_covariates <- animal_level_numeric(
+    data, subject_var,
+    skip = unlist(strsplit(catalog$columns, "[-|*]"))
+  )
+  if (length(animal_covariates)) {
+    lookup <- data[!duplicated(data[[subject_var]]),
+                   c(subject_var, animal_covariates), drop = FALSE]
+    idx <- match(out[[subject_var]], lookup[[subject_var]])
+    for (col in animal_covariates) {
+      out[[col]] <- lookup[[col]][idx]
+    }
+  }
+
   # Outcomes.
   sums <- function(x) {
     ok <- !is.na(x)
@@ -360,6 +374,7 @@ mt_phase_table <- function(
     out,
     catalog = catalog,
     animal_vars = animal_vars,
+    animal_covariates = animal_covariates,
     subject_var = subject_var,
     notes = notes,
     class = c("metabo_phase_table", "data.frame")
@@ -399,8 +414,10 @@ mt_daily_table <- function(phase_table) {
   group <- match(key, unique(key))
   first <- !duplicated(group)
 
+  animal_covariates <- attr(phase_table, "animal_covariates")
+
   keep <- c(subject_var, intersect("run_id", names(p)), "exp.phase_day",
-            animal_vars)
+            animal_vars, animal_covariates)
   out <- p[first, keep, drop = FALSE]
 
   for (i in seq_len(nrow(catalog))) {
@@ -416,6 +433,7 @@ mt_daily_table <- function(phase_table) {
     out,
     catalog = catalog,
     animal_vars = animal_vars,
+    animal_covariates = animal_covariates,
     subject_var = subject_var,
     class = c("metabo_daily_table", "data.frame")
   )
@@ -426,31 +444,46 @@ mt_daily_table <- function(phase_table) {
 #'
 #' Fit a linear mixed model of one outcome on the chosen group
 #' factors (all interactions), with light/dark phase when the
-#' table is phase-level, experimental day, and optionally body
-#' mass as a covariate (ANCOVA), with a random intercept per
-#' animal. Report the ANOVA table (type III, Satterthwaite
+#' table is phase-level, experimental day, and optionally
+#' covariates such as lean mass or body mass (ANCOVA). Random
+#' intercepts for animal and, when there are 3 or more runs,
+#' for run. Report the ANOVA table (type III, Satterthwaite
 #' degrees of freedom), estimated marginal means at the mean
-#' body mass and mean day, and pairwise group contrasts (Tukey
-#' adjusted) within each phase.
+#' covariate values and mean day, and pairwise group contrasts
+#' (Tukey adjusted) within each phase.
+#'
+#' When covariates are used, a second model with group x
+#' covariate terms tests whether the covariate slopes are equal
+#' across groups, as ANCOVA assumes.
 #'
 #' @param table Output of [mt_phase_table()] (only full phases
-#'   are used) or [mt_daily_table()].
-#' @param outcome Outcome key from [mt_outcome_catalog()].
+#'   are used), [mt_daily_table()], [mt_rhythm_table()] or
+#'   [mt_rhythm_stability()].
+#' @param outcome Outcome column.
 #' @param factors Group factors, e.g. `c("injury",
 #'   "housing_temp")`.
-#' @param body_mass Body mass column to adjust for, or `NULL`
-#'   for no adjustment. `"auto"` uses the hourly QC'd body
-#'   mass (`BodyMass_hourly`), then the macro's `BodyMass`, if
-#'   the outcome's catalog entry asks for adjustment.
+#' @param body_mass Kept for compatibility: a body mass column,
+#'   `NULL`, or `"auto"`. Ignored when `covariates` is given.
+#'   `"auto"` follows the outcome catalog: energy outcomes are
+#'   adjusted for lean mass (`LeanMass_g`) if available,
+#'   otherwise hourly QC'd body mass.
 #' @param day How experimental day enters the model:
 #'   `"linear"` (default), `"factor"` or `"none"`.
 #' @param day_range Optional length-2 range of
 #'   `exp.phase_day` to analyse.
+#' @param covariates Character vector of covariate columns,
+#'   e.g. `"LeanMass_g"` or `c("LeanMass_g", "FatMass_g")`;
+#'   `character()` for none.
+#' @param run_effect Include run (`run_id`) as a random
+#'   intercept when there are 3 or more runs.
+#' @param check_slopes Test equal covariate slopes across groups.
 #'
 #' @return A list of class `metabo_outcome_comparison` with
-#'   `model`, `anova`, `emmeans`, `contrasts`, `body_mass`
-#'   (column, mean and slope), `formula`, `n_subjects`, `n_obs`,
-#'   `singular` and `data`.
+#'   `model`, `anova`, `emmeans`, `contrasts`, `covariates`
+#'   (column, mean and slope), `slope_check`, `body_mass` (the
+#'   first covariate, for compatibility), `formula`, `run_effect`,
+#'   `notes`, `n_subjects`, `n_obs`, `singular`, `mixed` and
+#'   `data`.
 #'
 #' @export
 
@@ -460,12 +493,16 @@ mt_compare_outcome <- function(
     factors,
     body_mass = "auto",
     day = c("linear", "factor", "none"),
-    day_range = NULL
+    day_range = NULL,
+    covariates = NULL,
+    run_effect = TRUE,
+    check_slopes = TRUE
 ) {
 
   day <- match.arg(day)
   catalog <- attr(table, "catalog")
   subject_var <- attr(table, "subject_var")
+  notes <- character()
 
   if (is.null(catalog) || is.null(subject_var)) {
     stop("table must come from mt_phase_table() or mt_daily_table().",
@@ -489,18 +526,8 @@ mt_compare_outcome <- function(
          paste(missing_factors, collapse = ", "), ".", call. = FALSE)
   }
 
-  if (identical(body_mass, "auto")) {
-    wants <- catalog$body_mass[catalog$key == outcome]
-    body_mass <- if (length(wants) && isTRUE(wants)) {
-      c("BodyMass_hourly", "BodyMass")[
-        c("BodyMass_hourly", "BodyMass") %in% names(table)][1]
-    } else NULL
-    if (length(body_mass) == 0L || is.na(body_mass)) body_mass <- NULL
-  }
-
-  if (!is.null(body_mass) && !body_mass %in% names(table)) {
-    stop("Body mass column '", body_mass, "' not found.", call. = FALSE)
-  }
+  covariates <- resolve_covariates(covariates, body_mass, catalog,
+                                   outcome, table)
 
   d <- as.data.frame(table, stringsAsFactors = FALSE)
 
@@ -513,7 +540,7 @@ mt_compare_outcome <- function(
              d$exp.phase_day <= day_range[2], , drop = FALSE]
   }
 
-  needed <- c(outcome, factors, subject_var, "exp.phase_day", body_mass)
+  needed <- c(outcome, factors, subject_var, "exp.phase_day", covariates)
   d <- d[stats::complete.cases(d[, needed, drop = FALSE]), , drop = FALSE]
 
   if (nrow(d) == 0L) {
@@ -549,51 +576,39 @@ mt_compare_outcome <- function(
     if (nlevels(d$.day) > 1L) terms <- paste(terms, "+ .day")
   }
 
-  mass_mean <- NA_real_
-
-  if (!is.null(body_mass)) {
-    mass_mean <- mean(d[[body_mass]])
-    d$.mass <- d[[body_mass]] - mass_mean
-    terms <- paste(terms, "+ .mass")
+  cov <- model_covariates(d, covariates)
+  d <- cov$d
+  if (length(cov$terms)) {
+    terms <- paste(terms, "+", paste(cov$terms, collapse = " + "))
   }
 
-  # One row per animal (e.g. per-animal rhythm stability): an
-  # ordinary linear model; otherwise a random intercept per animal.
-  repeated <- any(duplicated(d$.subject))
+  run <- model_run_check(d, run_effect, factors)
+  notes <- c(notes, run$notes)
+  if (run$use) d$.run <- factor(d$run_id)
 
-  formula <- stats::as.formula(paste(
-    ".y ~", terms, if (repeated) "+ (1 | .subject)" else ""
-  ))
+  # One row per animal (e.g. per-animal rhythm stability): no
+  # random intercept per animal.
+  repeated <- any(duplicated(d$.subject))
+  fixed <- paste(".y ~", terms)
 
   old <- options(contrasts = c("contr.sum", "contr.poly"))
   on.exit(options(old), add = TRUE)
 
-  if (repeated) {
-    # Formula and data go into the call itself, so emmeans can
-    # recover them without looking up names in other environments.
-    model <- suppressMessages(do.call(lmerTest::lmer,
-                                      list(formula = formula, data = d)))
-    anova_table <- as.data.frame(stats::anova(model, type = 3))
-  } else {
-    model <- do.call(stats::lm, list(formula = formula, data = d))
-    anova_table <- type3_anova_lm(model)
-  }
+  fit <- fit_metabo_model(fixed, d,
+                          subject = if (repeated) "intercept" else "none",
+                          run = run$use)
+  model <- fit$model
+  notes <- c(notes, fit$notes)
+  mixed <- inherits(model, "merMod")
 
-  anova_table <- data.frame(
-    Effect = rownames(anova_table),
-    anova_table,
-    check.names = FALSE,
-    row.names = NULL
-  )
-  anova_table$Effect <- gsub("\\.mass", "Body mass", anova_table$Effect)
-  anova_table$Effect <- gsub("\\.day", "Day", anova_table$Effect)
+  anova_table <- model_anova(model, cov$info)
 
   spec <- stats::as.formula(paste(
     "~", paste(factors, collapse = " * "),
     if (by_phase) "| Phase" else ""
   ))
 
-  emm <- if (repeated) {
+  emm <- if (mixed) {
     emmeans::emmeans(model, spec, lmer.df = "satterthwaite")
   } else {
     emmeans::emmeans(model, spec)
@@ -607,10 +622,12 @@ mt_compare_outcome <- function(
     infer = c(TRUE, TRUE)
   ))
 
-  slope <- if (!is.null(body_mass)) {
-    if (repeated) lme4::fixef(model)[[".mass"]] else
-      stats::coef(model)[[".mass"]]
-  } else NA_real_
+  cov_info <- model_covariate_slopes(model, cov$info)
+
+  slope_check <- if (isTRUE(check_slopes) && nrow(cov_info)) {
+    model_slope_check(fixed, d, factors, cov$info, fit$subject, fit$run)
+  } else NULL
+  notes <- c(notes, slope_check_notes(slope_check))
 
   structure(
     list(
@@ -618,17 +635,24 @@ mt_compare_outcome <- function(
       anova = anova_table,
       emmeans = emm_table,
       contrasts = contrast_table,
-      body_mass = list(column = body_mass, mean = mass_mean,
-                       slope = slope),
-      formula = paste(deparse(formula), collapse = " "),
+      covariates = cov_info,
+      slope_check = slope_check,
+      body_mass = list(
+        column = if (nrow(cov_info)) cov_info$Column[1] else NULL,
+        mean = if (nrow(cov_info)) cov_info$Mean[1] else NA_real_,
+        slope = if (nrow(cov_info)) cov_info$Slope[1] else NA_real_
+      ),
+      formula = paste(deparse(fit$formula), collapse = " "),
       outcome = outcome,
       factors = factors,
       by_phase = by_phase,
       day = day,
+      run_effect = fit$run,
+      notes = notes,
       n_subjects = nlevels(d$.subject),
       n_obs = nrow(d),
-      singular = if (repeated) lme4::isSingular(model) else FALSE,
-      mixed = repeated,
+      singular = mixed && lme4::isSingular(model),
+      mixed = mixed,
       data = d
     ),
     class = "metabo_outcome_comparison"
@@ -774,4 +798,27 @@ type3_anova_lm <- function(model) {
   out <- do.call(rbind, rows)
   rownames(out) <- labels
   out
+}
+
+
+# Numeric columns with one value per animal (lean mass, fat mass,
+# body mass at injury...), usable as covariates.
+
+animal_level_numeric <- function(data, subject_var, skip = character()) {
+
+  skip <- c(subject_var, "exp.phase_day", "Cycle", "exp.day", "exp.hour",
+            "exp.min", skip)
+  subjects <- as.character(data[[subject_var]])
+  first <- !duplicated(subjects)
+
+  names(data)[vapply(names(data), function(col) {
+    if (col %in% skip || startsWith(col, ".")) return(FALSE)
+    x <- data[[col]]
+    if (!is.numeric(x)) return(FALSE)
+    per_subject <- tapply(x, subjects, function(v) {
+      v <- v[!is.na(v)]
+      length(unique(v)) <= 1L
+    })
+    all(per_subject) && length(unique(x[first & !is.na(x)])) > 2L
+  }, logical(1))]
 }

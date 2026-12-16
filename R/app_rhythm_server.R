@@ -205,6 +205,7 @@ app_rhythm_server <- function(input, output, session, current_data) {
   shiny::observeEvent(
     list(input$rh_variable, input$rh_metric, input$rh_factors,
          input$rh_days, input$rh_day_model, input$rh_min_hours,
+         input$rh_run_effect,
          current_data()),
     {
       comparison(NULL)
@@ -221,7 +222,8 @@ app_rhythm_server <- function(input, output, session, current_data) {
           metric_table(),
           outcome = input$rh_metric,
           factors = input$rh_factors,
-          body_mass = NULL,
+          covariates = character(),
+          run_effect = !isFALSE(input$rh_run_effect),
           day = input$rh_day_model %||% "linear",
           day_range = if (metric_info()$stability) NULL else input$rh_days
         ),

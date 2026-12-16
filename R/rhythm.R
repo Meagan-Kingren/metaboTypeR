@@ -241,8 +241,11 @@ mt_rhythm_table <- function(
   names(out)[names(out) == "subject"] <- subject_var
 
   animal_vars <- animal_level_vars(data, subject_var, skip = column)
+  animal_covariates <- animal_level_numeric(data, subject_var,
+                                            skip = column)
   first <- !duplicated(as.character(data[[subject_var]]))
-  lookup <- data[first, c(subject_var, animal_vars), drop = FALSE]
+  lookup <- data[first, c(subject_var, intersect("run_id", names(data)),
+                          animal_vars, animal_covariates), drop = FALSE]
   lookup[[subject_var]] <- as.character(lookup[[subject_var]])
   out <- merge(out, lookup, by = subject_var, all.x = TRUE, sort = FALSE)
 
@@ -260,6 +263,7 @@ mt_rhythm_table <- function(
     out,
     catalog = catalog,
     animal_vars = animal_vars,
+    animal_covariates = animal_covariates,
     subject_var = subject_var,
     variable = column,
     acrophase_centre = centre,
@@ -371,8 +375,11 @@ mt_rhythm_stability <- function(
   animal_vars <- animal_level_vars(data, subject_var,
                                    skip = c(column, ".zt_bin", ".time",
                                             ".y"))
+  animal_covariates <- animal_level_numeric(
+    data, subject_var, skip = c(column, ".zt_bin", ".time", ".y"))
   first <- !duplicated(as.character(data[[subject_var]]))
-  lookup <- data[first, c(subject_var, animal_vars), drop = FALSE]
+  lookup <- data[first, c(subject_var, intersect("run_id", names(data)),
+                          animal_vars, animal_covariates), drop = FALSE]
   lookup[[subject_var]] <- as.character(lookup[[subject_var]])
   out <- merge(out, lookup, by = subject_var, all.x = TRUE, sort = FALSE)
 
@@ -393,6 +400,7 @@ mt_rhythm_stability <- function(
     out,
     catalog = catalog,
     animal_vars = animal_vars,
+    animal_covariates = animal_covariates,
     subject_var = subject_var,
     variable = column,
     class = c("metabo_rhythm_stability", "data.frame")
