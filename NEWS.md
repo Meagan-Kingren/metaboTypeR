@@ -3,7 +3,27 @@ title: "NEWS"
 output: html_document
 ---
 
-# metaboTypeR (development version)
+# metaboTypeR 0.3.0 (beta)
+
+## Beta testing
+
+- **Example data.** `mt_demo_files()` writes a simulated experiment in the
+  formats the app accepts (four Promethion runs, 24 mice, sham vs burn at RT
+  and TN, start times, metadata, a two-row-header DEXA export);
+  `mt_demo_import()` imports it. On the Import tab, **Try with example data**
+  loads it in one click and **Example files** downloads the files to practise
+  the upload. The values are simulated, not from real animals.
+- **Beta mode.** `mt_app(beta = TRUE)` shows a beta banner, a Report a
+  problem link (a prefilled GitHub issue with the version) and an **About**
+  page with testing steps. The link comes from `feedback_url` or the
+  `BugReports` field of DESCRIPTION.
+- **Shared server.** `mt_app(hosted = TRUE)` caps bootstrap resamples (50
+  for drivers, 2000 for mediation) and explains on the About page how
+  uploaded files are handled.
+- **Publishing.** `app.R` (entry point for hosting) and
+  `deploy/deploy_beta.R` publish the beta to Posit Connect Cloud, uploading
+  only the package code: the `validation/` data stays private. Steps in
+  `deploy/README.md`.
 
 ## Hover to identify animals
 

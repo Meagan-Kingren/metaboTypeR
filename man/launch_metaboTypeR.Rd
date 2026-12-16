@@ -4,13 +4,31 @@
 \alias{launch_metaboTypeR}
 \title{Launch the metaboTypeR Phenotype-Driver App}
 \usage{
-launch_metaboTypeR(max_upload_mb = 500, theme = c("dark", "light"), ...)
+launch_metaboTypeR(
+  max_upload_mb = 500,
+  theme = c("dark", "light"),
+  beta = FALSE,
+  hosted = FALSE,
+  feedback_url = NULL,
+  ...
+)
 }
 \arguments{
 \item{max_upload_mb}{Largest upload accepted, in megabytes.}
 
 \item{theme}{\code{"dark"} (default) or \code{"light"} interface and
 figures.}
+
+\item{beta}{Show a beta banner and the About page's testing
+notes.}
+
+\item{hosted}{Settings for a shared server: caps bootstrap
+resamples (so one user cannot hold the server for long)
+and shows a note on how uploaded files are handled.}
+
+\item{feedback_url}{Where testers report problems, e.g.
+\code{"https://github.com/owner/metaboTypeR/issues"}. Defaults
+to the package's \code{BugReports} field.}
 
 \item{...}{Passed to \code{\link[shiny:runApp]{shiny::runApp()}}, for example
 \code{launch.browser = TRUE} or \code{port = 4321}.}

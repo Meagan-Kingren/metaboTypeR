@@ -372,6 +372,8 @@ app_import_server <- function(input, output, session) {
   imported <- shiny::reactiveVal(NULL)
   import_error <- shiny::reactiveVal(NULL)
 
+  app_demo_server(input, output, session, imported, import_error)
+
   shiny::observeEvent(input$build, {
 
     files <- macro_files()

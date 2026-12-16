@@ -220,8 +220,9 @@ app_server <- function(input, output, session) {
       interactions = as.character(input$interactions),
       run_var = input$drv_run_var %||% "",
       split_by = input$drv_split_by %||% "",
-      bootstrap = max(0L, as.integer(input$drv_bootstrap %||% 0L),
-                      na.rm = TRUE),
+      bootstrap = as.integer(min(
+        app_max_bootstrap("drivers"),
+        max(0, as.integer(input$drv_bootstrap %||% 0), na.rm = TRUE))),
       windows = if (isTRUE(input$drv_windows_on)) {
         tryCatch(read_windows(input, "drv_w"), error = function(e) NULL)
       },

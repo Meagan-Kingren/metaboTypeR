@@ -213,7 +213,9 @@ app_mediation_ui <- function() {
           window_inputs("med_w")
         ),
         shiny::numericInput("med_B", "Bootstrap resamples", value = 1000,
-                            min = 0, max = 5000, step = 100),
+                            min = 0,
+                            max = min(5000, app_max_bootstrap("mediation")),
+                            step = 100),
         shiny::actionButton("med_run", "Estimate mediation",
                             class = "btn-primary w-100 mt-2",
                             icon = shiny::icon("diagram-project"))
@@ -327,7 +329,7 @@ app_mediation_server <- function(input, output, session, phase_table) {
           },
           phase = if (nzchar(phase)) phase,
           by = if (nzchar(input$med_by %||% "")) input$med_by,
-          B = max(0, as.integer(input$med_B %||% 0), na.rm = TRUE)
+          B = app_cap_bootstrap(input$med_B, "mediation", session)
         )
       }, error = function(e) {
         error(conditionMessage(e))

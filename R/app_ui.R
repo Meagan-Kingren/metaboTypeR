@@ -14,7 +14,11 @@ app_ui <- function() {
     id = "nav",
     theme = theme,
     fillable = FALSE,
-    header = shiny::tags$head(shiny::tags$style(shiny::HTML(app_css()))),
+    header = shiny::tagList(
+      shiny::tags$head(shiny::tags$style(shiny::HTML(
+        paste(app_css(), app_beta_css(), sep = "\n")))),
+      app_beta_banner()
+    ),
 
     app_import_ui(),
 
@@ -201,7 +205,9 @@ app_ui <- function() {
               "Confidence intervals",
               shiny::numericInput("drv_bootstrap",
                                   "Bootstrap resamples of animals",
-                                  value = 0, min = 0, max = 500, step = 10),
+                                  value = 0, min = 0,
+                                  max = min(500, app_max_bootstrap("drivers")),
+                                  step = 10),
               shiny::helpText(
                 "0 = none. Every model is refitted per resample: 50",
                 "resamples of hourly data can take 10-30 minutes.",
@@ -275,10 +281,12 @@ app_ui <- function() {
     app_mediation_ui(),
 
     bslib::nav_spacer(),
+
+    app_about_ui(),
     bslib::nav_item(
       shiny::tags$span(
         class = "navbar-text small",
-        paste0("v", utils::packageVersion("metaboTypeR"))
+        paste0("v", app_version(), if (app_is_beta()) " beta")
       )
     )
   )

@@ -6,3 +6,9 @@
 ^LICENSE\.md$
 ^doc$
 ^Meta$
+^validation$
+^app\.R$
+^deploy$
+^rsconnect$
+^manifest\.json$
+^R/_disable_autoload\.R$

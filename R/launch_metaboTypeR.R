@@ -12,6 +12,14 @@
 #' @param max_upload_mb Largest upload accepted, in megabytes.
 #' @param theme `"dark"` (default) or `"light"` interface and
 #'   figures.
+#' @param beta Show a beta banner and the About page's testing
+#'   notes.
+#' @param hosted Settings for a shared server: caps bootstrap
+#'   resamples (so one user cannot hold the server for long)
+#'   and shows a note on how uploaded files are handled.
+#' @param feedback_url Where testers report problems, e.g.
+#'   `"https://github.com/owner/metaboTypeR/issues"`. Defaults
+#'   to the package's `BugReports` field.
 #' @param ... Passed to [shiny::runApp()], for example
 #'   `launch.browser = TRUE` or `port = 4321`.
 #'
@@ -25,9 +33,12 @@
 #' @export
 
 launch_metaboTypeR <- function(max_upload_mb = 500,
-                               theme = c("dark", "light"), ...) {
+                               theme = c("dark", "light"), beta = FALSE,
+                               hosted = FALSE, feedback_url = NULL, ...) {
 
-  shiny::runApp(mt_app(max_upload_mb = max_upload_mb, theme = theme), ...)
+  shiny::runApp(mt_app(max_upload_mb = max_upload_mb, theme = theme,
+                       beta = beta, hosted = hosted,
+                       feedback_url = feedback_url), ...)
 }
 
 
@@ -43,11 +54,22 @@ launch_metaboTypeR <- function(max_upload_mb = 500,
 #'
 #' @export
 
-mt_app <- function(max_upload_mb = 500, theme = c("dark", "light")) {
+mt_app <- function(max_upload_mb = 500, theme = c("dark", "light"),
+                   beta = FALSE, hosted = FALSE, feedback_url = NULL) {
 
   theme <- match.arg(theme)
+  if (is.null(feedback_url)) {
+    feedback_url <- tryCatch(
+      utils::packageDescription("metaboTypeR")$BugReports,
+      error = function(e) NULL)
+  }
   options(shiny.maxRequestSize = max_upload_mb * 1024^2,
-          metaboTypeR.theme = theme)
+          metaboTypeR.theme = theme,
+          metaboTypeR.beta = isTRUE(beta),
+          metaboTypeR.hosted = isTRUE(hosted),
+          metaboTypeR.feedback_url = if (length(feedback_url) &&
+                                         nzchar(feedback_url)) feedback_url,
+          metaboTypeR.max_upload_mb = max_upload_mb)
 
   shiny::shinyApp(ui = app_ui(), server = app_server)
 }
