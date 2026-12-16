@@ -26,40 +26,62 @@ calculate_model_r2 <- function(model) {
   # 2. Capture R2 warnings
   # --------------------------------------------------------
 
-  warning_messages <- character()
+  nakagawa <- function(tolerance) {
 
-  r2_result <- tryCatch(
+    warning_messages <- character()
 
-    withCallingHandlers(
+    r2 <- tryCatch(
 
-      performance::r2_nakagawa(
-        model
+      withCallingHandlers(
+
+        performance::r2_nakagawa(
+          model,
+          tolerance = tolerance
+        ),
+
+        warning = function(w) {
+
+          warning_messages <<- c(
+            warning_messages,
+            conditionMessage(w)
+          )
+
+          invokeRestart(
+            "muffleWarning"
+          )
+        }
       ),
 
-      warning = function(w) {
+      error = function(e) {
 
-        warning_messages <<- c(
-          warning_messages,
-          conditionMessage(w)
-        )
-
-        invokeRestart(
-          "muffleWarning"
+        stop(
+          paste0(
+            "Marginal R2 calculation failed: ",
+            conditionMessage(e)
+          ),
+          call. = FALSE
         )
       }
-    ),
+    )
 
-    error = function(e) {
+    list(r2 = r2, warnings = warning_messages)
+  }
 
-      stop(
-        paste0(
-          "Marginal R2 calculation failed: ",
-          conditionMessage(e)
-        ),
-        call. = FALSE
-      )
-    }
-  )
+  attempt <- nakagawa(1e-5)
+
+  # A variance component estimated as exactly or nearly zero
+  # (e.g. a run effect that a driver absorbs) makes performance
+  # drop all random effects from the denominator under its
+  # default tolerance. Zero components contribute nothing, so
+  # recomputing with a tiny tolerance gives the correct value.
+  if (length(attempt$warnings) > 0L &&
+      all(grepl("variance components equal|random effect variances|r-squared",
+                attempt$warnings, ignore.case = TRUE))) {
+    attempt <- nakagawa(0)
+  }
+
+  r2_result <- attempt$r2
+  warning_messages <- attempt$warnings
 
   # --------------------------------------------------------
   # 3. Reject unreliable variance estimation

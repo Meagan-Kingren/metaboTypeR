@@ -32,6 +32,16 @@ output: html_document
 - **Bootstrap intervals.** `spec$bootstrap` resamples animals and refits
   every model to give 95% intervals for the shares (slow: every model is
   refitted per resample).
+- **Variance components estimated as zero** (for example a run effect that a
+  driver absorbs, or no day-to-day differences between animals) no longer
+  stop the attribution. `performance::r2_nakagawa()` drops all random effects
+  under its default tolerance in that case (and newer versions warn); the
+  marginal R2 is now recomputed with a zero tolerance, which equals the value
+  without the zero component. Results that were computed before are
+  unchanged. If a model still fails, the workflow simplifies the random
+  effects (run, then the day slope) and says so.
+- Error bars use `geom_errorbar(orientation = "y")` (ggplot2 4.0 deprecates
+  `geom_errorbarh()`).
 - `build_model()`, `explain_drivers()`, `explain_mechanisms()` and
   `mt_add_attribution()` gain `random_effects`.
 - In the burn data (hourly kcal/hr, with run as a random effect): housing

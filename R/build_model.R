@@ -80,15 +80,16 @@ build_model <- function(
     collapse = " + "
   )
 
+  # A random_effects term for the subject (e.g. "(1 | subject.id)")
+  # replaces the default random intercept and day slope.
+  own_subject <- any(grepl(paste0("\\|\\s*", subject_var, "\\s*\\)"),
+                           random_effects))
+
   formula_string <- paste0(
     outcome,
     " ~ ",
     fixed_effects,
-    " + (1 + ",
-    day_var,
-    " | ",
-    subject_var,
-    ")",
+    if (!own_subject) paste0(" + (1 + ", day_var, " | ", subject_var, ")"),
     if (length(random_effects)) {
       paste0(" + ", paste(random_effects, collapse = " + "))
     }

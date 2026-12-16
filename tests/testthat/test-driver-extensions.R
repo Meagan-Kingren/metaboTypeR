@@ -11,7 +11,7 @@
 # at RT and 0.02 at TN (an injury x housing interaction); TN
 # lowers kcal_hr by 0.12. Animals are in 4 runs.
 
-make_driver_data <- function(seed = 3) {
+make_driver_data <- function(seed = 3, slope_sd = 0.006) {
 
   set.seed(seed)
   animals <- data.frame(
@@ -19,14 +19,15 @@ make_driver_data <- function(seed = 3) {
     injury = rep(c("Sham", "Burn"), 12),
     housing_temp = rep(c("RT", "TN"), each = 12),
     sex = rep(c("Male", "Female"), each = 2, length.out = 24),
-    run_id = rep(paste0("run", 1:4), each = 6),
+    # every run holds both injuries, housings and sexes
+    run_id = paste0("run", ((0:23 %/% 2) + (0:23 %/% 8)) %% 4 + 1),
     animal_offset = stats::rnorm(24, 0, 0.02),
-    animal_slope = stats::rnorm(24, 0, 0.006),
+    animal_slope = stats::rnorm(24, 0, slope_sd),
     stringsAsFactors = FALSE
   )
   d <- merge(animals, expand.grid(exp.day = 1:4, h = 0:23), by = NULL)
   d$exp.hour <- (d$exp.day - 1) * 24 + d$h
-  run_offset <- c(run1 = 0.03, run2 = -0.02, run3 = 0.01, run4 = -0.03)
+  run_offset <- c(run1 = 0.06, run2 = -0.04, run3 = 0.02, run4 = -0.05)
   d$group <- paste(d$injury, d$housing_temp, sep = "_")
   burn <- d$injury == "Burn"
   tn <- d$housing_temp == "TN"
@@ -105,8 +106,6 @@ testthat::test_that("an interaction is attributed as its own driver", {
                           r$analysis$attribution$mechanism$adjustment_covariates)
 
   testthat::expect_equal(r$random_effects, "(1 | run_id)")
-  testthat::expect_match(r$notes, "single level of 'housing_temp'",
-                         all = FALSE)
 
   # effects: Burn - Sham overall and within each housing level
   e <- r$effects
@@ -122,20 +121,44 @@ testthat::test_that("an interaction is attributed as its own driver", {
 })
 
 
-testthat::test_that("run is dropped as a random effect when runs do not differ", {
+testthat::test_that("zero variance components do not break the R2", {
 
+  # Runs that do not differ: the run variance is estimated as
+  # zero, which contributes nothing, so the shares match a model
+  # without run.
   d <- make_driver_data()
-  d$run_id <- rep(paste0("r", 1:3), length.out = nrow(d))  # random labels
-  r <- metaboTypeR::mt_run_driver_workflow(
-    d, driver_spec(run_var = "run_id", mechanisms = character()))
-  testthat::expect_length(r$random_effects, 0)
-  testthat::expect_match(r$notes, "left out as a random effect", all = FALSE)
+  d$run_id <- rep(paste0("r", 1:3), length.out = nrow(d))
+  spec <- driver_spec(mechanisms = character())
+  with_run <- metaboTypeR::mt_run_driver_workflow(
+    d, utils::modifyList(spec, list(run_var = "run_id")))
+  without <- metaboTypeR::mt_run_driver_workflow(d, spec)
+  vp <- function(r) r$analysis$attribution$driver$variance_partition
+  testthat::expect_equal(vp(with_run)$incremental_r2,
+                         vp(without)$incremental_r2, tolerance = 1e-3)
+
+  # No day-to-day differences between animals
+  flat <- metaboTypeR::mt_run_driver_workflow(
+    make_driver_data(slope_sd = 0), spec)
+  testthat::expect_equal(nrow(flat$effects), 2)
+  testthat::expect_gt(vp(flat)$incremental_r2, 0.3)
 
   two <- d
   two$run_id <- rep(c("a", "b"), length.out = nrow(d))
   r2 <- metaboTypeR::mt_run_driver_workflow(
-    two, driver_spec(run_var = "run_id", mechanisms = character()))
+    two, utils::modifyList(spec, list(run_var = "run_id")))
   testthat::expect_match(r2$notes, "3 or more are needed", all = FALSE)
+})
+
+
+testthat::test_that("R2 is computed when a variance component is zero", {
+
+  d <- make_driver_data(slope_sd = 0)
+  m <- suppressMessages(lme4::lmer(
+    kcal_hr ~ sex + exp.day + (1 + exp.day | subject.id), d, REML = FALSE))
+  m0 <- suppressMessages(lme4::lmer(
+    kcal_hr ~ sex + exp.day + (1 | subject.id), d, REML = FALSE))
+  testthat::expect_lt(abs(metaboTypeR:::calculate_model_r2(m) -
+                            metaboTypeR:::calculate_model_r2(m0)), 0.01)
 })
 
 
@@ -211,7 +234,8 @@ testthat::test_that("bootstrap gives intervals around the shares", {
 testthat::test_that("headline flags a dominant driver with others significant", {
 
   d <- make_driver_data()
-  r <- metaboTypeR::mt_run_driver_workflow(d, driver_spec())
+  r <- metaboTypeR::mt_run_driver_workflow(d,
+                                           driver_spec(run_var = "run_id"))
   h <- metaboTypeR:::app_headline(r)
   testthat::expect_match(h, "not whether its effect is real", all = FALSE)
   testthat::expect_match(h, "move it to 'Adjust for'", all = FALSE)

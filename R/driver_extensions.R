@@ -196,9 +196,11 @@ mt_driver_effects <- function(data, outcome, drivers, adjustment = character(),
 
   fixed <- c(vars, vapply(pairs, function(p) paste(p, collapse = ":"),
                           character(1)))
+  own_subject <- any(grepl(paste0("\\|\\s*", subject_var, "\\s*\\)"),
+                           random_effects))
   f <- stats::as.formula(paste0(
     outcome, " ~ ", paste(fixed, collapse = " + "),
-    " + (1 + ", day_var, " | ", subject_var, ")",
+    if (!own_subject) paste0(" + (1 + ", day_var, " | ", subject_var, ")"),
     if (length(random_effects)) {
       paste0(" + ", paste(random_effects, collapse = " + "))
     }

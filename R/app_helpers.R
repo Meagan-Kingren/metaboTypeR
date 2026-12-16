@@ -570,27 +570,63 @@ driver_workflow_core <- function(data, spec, progress = NULL) {
     list(analysis = analysis, warnings = warnings, timings = timings)
   }
 
-  fitted <- tryCatch(
-    fit_steps(analysis, random_effects),
-    error = function(e) {
-      if (length(random_effects) &&
-          grepl("singular|variance components|random effect variances",
-                conditionMessage(e), ignore.case = TRUE)) {
-        return(structure(list(), class = "run_effect_failed"))
-      }
+  # A variance component estimated as zero makes the R2 fail.
+  # Simplify the random effects step by step: first drop run,
+  # then the per-animal day slope.
+  singular <- function(e) {
+    grepl("singular|variance components|random effect variances|r-squared",
+          conditionMessage(e), ignore.case = TRUE)
+  }
+  try_fit <- function(re) {
+    tryCatch(fit_steps(analysis, re), error = function(e) {
+      if (singular(e)) return(e)
       stop(e)
-    }
-  )
+    })
+  }
 
-  # The run variance can be estimated as zero (runs do not differ
-  # once the drivers are in the model): refit without it.
-  if (inherits(fitted, "run_effect_failed")) {
-    notes <- c(notes, paste0(
-      "Runs did not differ beyond the variables in the model (run ",
-      "variance estimated as zero), so run was left out as a random ",
-      "effect."))
-    random_effects <- character()
-    fitted <- fit_steps(analysis, random_effects)
+  fitted <- try_fit(random_effects)
+
+  if (inherits(fitted, "error")) {
+    # Find which component is (near) zero in the full model.
+    first <- steps[[1]]
+    probe <- tryCatch(suppressWarnings(suppressMessages(build_model(
+      common, spec$outcome, c(first$adjustment, first$explanatory),
+      subject_var = spec$subject_var, day_var = spec$day_var,
+      random_effects = random_effects))), error = function(e) NULL)
+    vc <- if (!is.null(probe)) as.data.frame(lme4::VarCorr(probe)) else NULL
+    tiny <- function(grp, var1 = NULL) {
+      if (is.null(vc)) return(TRUE)
+      v <- vc$vcov[vc$grp == grp & is.na(vc$var2) &
+                     (if (is.null(var1)) TRUE else vc$var1 %in% var1)]
+      !length(v) || all(v < 1e-6 * max(vc$vcov[is.na(vc$var2)]))
+    }
+    run_zero <- length(random_effects) && tiny(spec$run_var)
+    slope_zero <- tiny(spec$subject_var, spec$day_var)
+
+    if (length(random_effects) && (run_zero || !slope_zero)) {
+      notes <- c(notes, paste0(
+        "Runs did not differ beyond the variables in the model (run ",
+        "variance estimated as zero), so run was left out as a random ",
+        "effect."))
+      random_effects <- character()
+    }
+    fitted <- if (slope_zero) fitted else try_fit(random_effects)
+    if (inherits(fitted, "error")) {
+      notes <- c(notes, paste0(
+        "Animals' day-to-day trends did not differ (day slope variance ",
+        "estimated as zero), so each animal has a random intercept only."))
+      random_effects <- c(random_effects,
+                          paste0("(1 | ", spec$subject_var, ")"))
+      fitted <- try_fit(random_effects)
+    }
+
+    if (inherits(fitted, "error")) {
+      random_effects <- paste0("(1 | ", spec$subject_var, ")")
+      if (!any(grepl("random intercept only", notes))) {
+        notes <- c(notes, "Random effects simplified to an intercept per animal.")
+      }
+      fitted <- fit_steps(analysis, random_effects)
+    }
   }
 
   analysis <- fitted$analysis
@@ -807,10 +843,10 @@ app_headline <- function(result) {
     # A dominant driver can hide others with real effects.
     tab <- parts[parts$Analysis == "driver", , drop = FALSE]
     eff <- result$effects
-    if (nrow(tab) > 1L && any(is.finite(tab$Percent)) &&
-        max(tab$Percent, na.rm = TRUE) > 75 &&
-        !is.null(eff)) {
-      top <- tab$Variable[which.max(tab$Percent)]
+    pos <- pmax(tab$Shapley_R2, 0)
+    share <- if (sum(pos) > 0) pos / sum(pos) else rep(0, nrow(tab))
+    if (nrow(tab) > 1L && max(share) > 0.75 && !is.null(eff)) {
+      top <- tab$Variable[which.max(share)]
       others <- unique(eff$Variable[eff$p < 0.05 & eff$Variable != top &
                                       !nzchar(eff$Within)])
       if (length(others)) {

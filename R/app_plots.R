@@ -87,9 +87,9 @@ app_plot_partition <- function(result, analysis_name) {
     ggplot2::geom_col(fill = app_colors[[analysis_name]], width = 0.65)
 
   if (has_ci) {
-    p <- p + ggplot2::geom_errorbarh(
-      ggplot2::aes(xmin = R2_lower, xmax = R2_upper), height = 0.2,
-      colour = "grey25")
+    p <- p + ggplot2::geom_errorbar(
+      ggplot2::aes(xmin = R2_lower, xmax = R2_upper), width = 0.2,
+      colour = "grey25", orientation = "y")
   }
 
   p +
@@ -126,9 +126,10 @@ app_plot_driver_effects <- function(effects, outcome) {
 
   ggplot2::ggplot(e, ggplot2::aes(x = Estimate * k, y = Row)) +
     ggplot2::geom_vline(xintercept = 0, colour = "grey60") +
-    ggplot2::geom_errorbarh(ggplot2::aes(xmin = lower.CL * k,
-                                         xmax = upper.CL * k),
-                            height = 0.2, colour = "grey25") +
+    ggplot2::geom_errorbar(ggplot2::aes(xmin = lower.CL * k,
+                                        xmax = upper.CL * k),
+                           width = 0.2, colour = "grey25",
+                           orientation = "y") +
     ggplot2::geom_point(size = 2.6, colour = app_colors[["driver"]]) +
     ggplot2::labs(
       x = paste0("Difference in ", outcome,
