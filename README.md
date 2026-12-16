@@ -192,17 +192,20 @@ launch_metaboTypeR()
 4. **Rhythms**: the daily rhythm of an hourly variable: 24-hour profiles,
    cosinor amplitude and peak time per day, dark/light ratio, and day-to-day
    stability, compared between groups.
-5. **Drivers**: choose the outcome, then sort variables into *Adjust for*
+5. **Trajectories**: how an outcome or rhythm metric changes over days, by
+   group: estimated trajectories, the group x day test, and the days on which
+   groups differ.
+6. **Drivers**: choose the outcome, then sort variables into *Adjust for*
    (for example sex and day), *Experimental drivers* (for example injury and
    housing temperature) and *Physiological mechanisms* (for example food
    intake, body mass and activity).
-6. **Driver results**: see how much variance the drivers add, how much the mechanisms
+7. **Driver results**: see how much variance the drivers add, how much the mechanisms
    add beyond the drivers, which variables account for each gain, and the
    stability diagnostics. Download tables and the full analysis object.
 
 The same steps are available from code with `mt_import_runs()`,
-`mt_phase_table()`, `mt_rhythm_table()`, `mt_compare_outcome()` and
-`mt_run_driver_workflow()`.
+`mt_phase_table()`, `mt_rhythm_table()`, `mt_compare_outcome()`,
+`mt_compare_trajectory()` and `mt_run_driver_workflow()`.
 
 ## Core Functions
 

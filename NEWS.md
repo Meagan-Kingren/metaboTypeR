@@ -5,6 +5,27 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Trajectories
+
+- New **Trajectories** tab: how any outcome (per day, or per light or dark
+  phase) or daily rhythm metric changes over experimental days, by group.
+  Optionally as change or % change from a reference day, and adjusted for
+  body mass. Shows model-estimated trajectories with 95% CIs over observed
+  group means, the group x day test, and day-by-day group differences.
+- New `mt_compare_trajectory()`: `outcome ~ groups * f(day) + (1 + day |
+  animal)`, with `f(day)` a natural spline (default), one level per day, or a
+  straight line. A singular random slope is dropped automatically, with a
+  note. Day-by-day differences compare the first group factor within each
+  level of the others (e.g. burn vs sham at each housing temperature), or all
+  pairs.
+- Model fitting in `mt_compare_outcome()` and `mt_compare_trajectory()` no
+  longer looks up `f`, `d` or `formula` in the user's workspace when emmeans
+  recovers the model data.
+- Hourly QC'd body mass is now the first body mass outcome; the macro's
+  `BodyMass_g` is listed as "Body mass (macro circadian file)".
+- `fit_longitudinal_model()` is unchanged; note that it models
+  `sex * housing_temp * day` (linear day, no injury term).
+
 ## Rhythms
 
 - New **Rhythms** tab for hourly energy expenditure, RER, VH2O, food and water

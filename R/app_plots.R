@@ -9,7 +9,7 @@ utils::globalVariables(
   c("Step", "R2", "Gain", "Label", "Variable", "Percent",
     "Shapley_R2", "Fill", "hour", "value", "xmin", "xmax",
     "exp.phase_day", "Group", "se", "Mean", "lower.CL", "upper.CL",
-    "ZT")
+    "ZT", "Day", "SE")
 )
 
 app_colors <- c(
@@ -304,6 +304,34 @@ app_plot_daily_profile <- function(profile, factors, subject_var, label,
     ggplot2::labs(x = "Hours after lights-on (ZT)",
                   y = wrap_label(label), colour = NULL, fill = NULL) +
     ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(legend.position = "bottom",
+                   panel.grid.minor = ggplot2::element_blank())
+}
+
+
+# Model-estimated trajectories with observed group means.
+
+app_plot_trajectory <- function(r, label) {
+
+  e <- r$emmeans
+  e$Group <- outcome_group_label(e, r$factors)
+  obs <- r$observed
+
+  ggplot2::ggplot(e, ggplot2::aes(x = Day, y = Mean, colour = Group,
+                                  fill = Group)) +
+    ggplot2::geom_ribbon(ggplot2::aes(ymin = lower.CL, ymax = upper.CL),
+                         alpha = 0.07, colour = NA) +
+    ggplot2::geom_line(linewidth = 0.9) +
+    ggplot2::geom_pointrange(
+      data = obs,
+      ggplot2::aes(x = Day, y = Mean, ymin = Mean - SE, ymax = Mean + SE,
+                   colour = Group),
+      inherit.aes = FALSE, size = 0.25, alpha = 0.7,
+      position = ggplot2::position_dodge(width = 0.3)
+    ) +
+    ggplot2::labs(x = "Experimental day", y = wrap_label(label, 28),
+                  colour = NULL, fill = NULL) +
+    ggplot2::theme_minimal(base_size = 13) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 }

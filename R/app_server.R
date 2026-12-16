@@ -130,8 +130,10 @@ app_server <- function(input, output, session) {
                                 choices = cols, selected = mechanisms)
   })
 
-  app_outcomes_server(input, output, session, current_data)
+  outcomes <- app_outcomes_server(input, output, session, current_data)
   app_rhythm_server(input, output, session, current_data)
+  app_trajectory_server(input, output, session, current_data,
+                        outcomes$phase_table)
 
   output$n_rows <- shiny::renderText({
     format(nrow(current_data()), big.mark = ",")

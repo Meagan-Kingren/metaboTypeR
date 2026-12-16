@@ -140,11 +140,11 @@ mt_outcome_catalog <- function() {
         "Movement", "m", "hourly", "AllMeters_event", "sum", FALSE,
         "Sum of QC'd hourly total distance."),
 
-    row("BodyMass", "Body mass", "Body mass", "g", "circadian",
-        "BodyMass_g", "mean", FALSE, "Mean body mass over the phase."),
-    row("BodyMass_hourly", "Body mass (hourly QC data)", "Body mass",
+    row("BodyMass_hourly", "Body mass", "Body mass",
         "g", "hourly", "BodyMass_QC|BodyMass_Mnz", "mean", FALSE,
-        "Mean of hourly QC'd body mass over the phase.")
+        "Mean of hourly QC'd body mass over the phase."),
+    row("BodyMass", "Body mass (macro circadian file)", "Body mass", "g", "circadian",
+        "BodyMass_g", "mean", FALSE, "Mean body mass over the phase.")
   )
 }
 
@@ -569,10 +569,13 @@ mt_compare_outcome <- function(
   on.exit(options(old), add = TRUE)
 
   if (repeated) {
-    model <- suppressMessages(lmerTest::lmer(formula, data = d))
+    # Formula and data go into the call itself, so emmeans can
+    # recover them without looking up names in other environments.
+    model <- suppressMessages(do.call(lmerTest::lmer,
+                                      list(formula = formula, data = d)))
     anova_table <- as.data.frame(stats::anova(model, type = 3))
   } else {
-    model <- stats::lm(formula, data = d)
+    model <- do.call(stats::lm, list(formula = formula, data = d))
     anova_table <- type3_anova_lm(model)
   }
 

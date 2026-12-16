@@ -34,6 +34,7 @@ Imports:
     emmeans,
     tibble,
     lmerTest,
+    splines,
     stats,
     tidyselect,
     shiny (>= 1.7.0),

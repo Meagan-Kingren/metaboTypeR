@@ -66,6 +66,7 @@ export(mt_analysis)
 export(mt_app)
 export(mt_circadian_agreement)
 export(mt_compare_outcome)
+export(mt_compare_trajectory)
 export(mt_daily_profile)
 export(mt_daily_table)
 export(mt_example_attribution_data)
@@ -117,6 +118,7 @@ export(treatment_attenuation)
 export(treatment_persistence)
 export(validate_metabo_analysis)
 export(variable_importance)
+importFrom(splines,ns)
 importFrom(stats,
   cor,
   sd
