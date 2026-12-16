@@ -4,10 +4,13 @@
 \alias{launch_metaboTypeR}
 \title{Launch the metaboTypeR Phenotype-Driver App}
 \usage{
-launch_metaboTypeR(max_upload_mb = 500, ...)
+launch_metaboTypeR(max_upload_mb = 500, theme = c("dark", "light"), ...)
 }
 \arguments{
 \item{max_upload_mb}{Largest upload accepted, in megabytes.}
+
+\item{theme}{\code{"dark"} (default) or \code{"light"} interface and
+figures.}
 
 \item{...}{Passed to \code{\link[shiny:runApp]{shiny::runApp()}}, for example
 \code{launch.browser = TRUE} or \code{port = 4321}.}

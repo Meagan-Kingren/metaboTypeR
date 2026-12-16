@@ -167,6 +167,16 @@ app_server <- function(input, output, session) {
                         outcomes$phase_table)
   app_ee_server(input, output, session, current_data,
                 outcomes$phase_table)
+  app_mediation_server(input, output, session, outcomes$phase_table)
+
+  # Driver windows follow the day column's range.
+  shiny::observe({
+    d <- current_data()
+    shiny::req(input$day_var %in% names(d))
+    days <- range(floor(d[[input$day_var]]), na.rm = TRUE)
+    shiny::req(all(is.finite(days)))
+    shiny::isolate(update_window_sliders(session, input, "drv_w", days))
+  })
 
   output$n_rows <- shiny::renderText({
     format(nrow(current_data()), big.mark = ",")
@@ -211,7 +221,11 @@ app_server <- function(input, output, session) {
       run_var = input$drv_run_var %||% "",
       split_by = input$drv_split_by %||% "",
       bootstrap = max(0L, as.integer(input$drv_bootstrap %||% 0L),
-                      na.rm = TRUE)
+                      na.rm = TRUE),
+      windows = if (isTRUE(input$drv_windows_on)) {
+        tryCatch(read_windows(input, "drv_w"), error = function(e) NULL)
+      },
+      within_between = isTRUE(input$drv_within_between)
     )
   })
 
@@ -237,15 +251,17 @@ app_server <- function(input, output, session) {
     s <- spec()
     shiny::req(length(spec_problems()) == 0L)
     n_drv <- length(s$drivers) + length(s$interactions)
+    n_mech <- length(s$mechanisms) * (1 + isTRUE(s$within_between))
     n_models <- (if (n_drv) 2^n_drv else 0) +
-      (if (length(s$mechanisms)) 2^length(s$mechanisms) else 0) +
+      (if (n_mech) 2^n_mech else 0) +
       (if (s$include_general && n_drv &&
            length(s$mechanisms)) {
-        2^(n_drv + length(s$mechanisms))
+        2^(n_drv + n_mech)
       } else 0)
     parts <- if (nzchar(s$split_by)) {
       length(unique(stats::na.omit(current_data()[[s$split_by]])))
     } else 1
+    parts <- parts * max(1, length(s$windows))
     n_models <- n_models * parts * (1 + s$bootstrap)
     used <- nrow(app_common_rows(current_data(), s))
     shiny::div(
@@ -256,7 +272,7 @@ app_server <- function(input, output, session) {
         format(nrow(current_data()) - used, big.mark = ","),
         " dropped for missing values), ",
         format(n_models, big.mark = ","), " mixed models",
-        if (parts > 1) paste0(" (", parts, " subgroups)"),
+        if (parts > 1) paste0(" (", parts, " separate parts)"),
         if (s$bootstrap > 0) paste0(", including ", s$bootstrap,
                                     " bootstrap resamples"),
         "."
@@ -295,6 +311,7 @@ app_server <- function(input, output, session) {
           n_steps <- n_steps *
             length(unique(stats::na.omit(current_data()[[s$split_by]])))
         }
+        n_steps <- n_steps * max(1, length(s$windows))
         tryCatch(
           mt_run_driver_workflow(
             current_data(), spec(),
@@ -353,8 +370,11 @@ app_server <- function(input, output, session) {
     split_picker <- if (inherits(full, "metabo_app_split")) {
       bslib::card(
         class = "mt-3",
-        bslib::card_header(paste0("Analysed separately by ",
-                                  full$split_by)),
+        bslib::card_header(paste0(
+          "Analysed separately by ",
+          paste(c(if (nzchar(full$split_by)) full$split_by,
+                  if (length(full$windows)) "time window"),
+                collapse = " and "))),
         shiny::radioButtons(
           "results_part", NULL, choices = names(full$results),
           selected = shiny::isolate(input$results_part) %||%

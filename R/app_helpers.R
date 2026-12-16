@@ -341,6 +341,14 @@ app_run_one <- function(analysis, outcome, type, adjustment,
 #'     \item{split_by}{Run the whole attribution separately within
 #'       each level of this column (e.g. at each housing
 #'       temperature).}
+#'     \item{windows}{Named list of day ranges, e.g.
+#'       `list(Acute = c(1, 3), Chronic = c(7, 13))`: the
+#'       attribution is run separately in each window (and each
+#'       level of `split_by`), using the day column.}
+#'     \item{within_between}{If `TRUE`, each mechanism is split
+#'       into its between-animal part (the animal's mean) and its
+#'       within-animal part (hour-to-hour deviation from that
+#'       mean), attributed separately. See [mt_within_between()].}
 #'     \item{bootstrap}{Number of bootstrap resamples of animals
 #'       for confidence intervals on the shares (0 = none).}
 #'     \item{seed}{Random seed for the bootstrap.}
@@ -358,7 +366,7 @@ mt_run_driver_workflow <- function(data, spec, progress = NULL) {
 
   split_by <- spec$split_by %||% ""
 
-  if (nzchar(split_by)) {
+  if (nzchar(split_by) || !is.null(parse_windows(spec$windows))) {
     return(driver_workflow_split(data, spec, progress))
   }
 
@@ -368,55 +376,86 @@ mt_run_driver_workflow <- function(data, spec, progress = NULL) {
 
 driver_workflow_split <- function(data, spec, progress) {
 
-  split_by <- spec$split_by
+  split_by <- spec$split_by %||% ""
+  windows <- parse_windows(spec$windows)
 
-  if (!split_by %in% names(data)) {
+  if (nzchar(split_by) && !split_by %in% names(data)) {
     stop("Split column '", split_by, "' not found.", call. = FALSE)
   }
 
   inner <- spec
   inner$split_by <- ""
+  inner$windows <- NULL
   notes <- character()
-  dropped <- intersect(split_by, c(spec$adjustment, spec$drivers,
-                                   spec$mechanisms))
-  inner$adjustment <- setdiff(spec$adjustment, split_by)
-  inner$drivers <- setdiff(spec$drivers, split_by)
-  inner$mechanisms <- setdiff(spec$mechanisms, split_by)
-  pairs <- parse_interactions(spec$interactions)
-  keep <- !vapply(pairs, function(p) split_by %in% p, logical(1))
-  inner$interactions <- pairs[keep]
 
-  if (length(dropped) || any(!keep)) {
-    notes <- c(notes, paste0(
-      "'", split_by, "' is constant within each part, so it was taken ",
-      "out of the model", if (any(!keep)) " (with its interactions)", "."))
+  if (nzchar(split_by)) {
+    dropped <- intersect(split_by, c(spec$adjustment, spec$drivers,
+                                     spec$mechanisms))
+    inner$adjustment <- setdiff(spec$adjustment, split_by)
+    inner$drivers <- setdiff(spec$drivers, split_by)
+    inner$mechanisms <- setdiff(spec$mechanisms, split_by)
+    pairs <- parse_interactions(spec$interactions)
+    keep <- !vapply(pairs, function(p) split_by %in% p, logical(1))
+    inner$interactions <- pairs[keep]
+
+    if (length(dropped) || any(!keep)) {
+      notes <- c(notes, paste0(
+        "'", split_by, "' is constant within each part, so it was taken ",
+        "out of the model", if (any(!keep)) " (with its interactions)",
+        "."))
+    }
+
+    if (!length(inner$drivers) && !length(inner$mechanisms)) {
+      stop("Nothing is left to attribute once '", split_by,
+           "' is removed.", call. = FALSE)
+    }
   }
 
-  if (!length(inner$drivers) && !length(inner$mechanisms)) {
-    stop("Nothing is left to attribute once '", split_by,
-         "' is removed.", call. = FALSE)
-  }
+  # Parts: every level of split_by x every window.
+  split_levels <- if (nzchar(split_by)) {
+    sort(unique(as.character(stats::na.omit(data[[split_by]]))))
+  } else NA_character_
+  window_names <- if (is.null(windows)) NA_character_ else names(windows)
 
-  levels_split <- sort(unique(as.character(stats::na.omit(data[[split_by]]))))
+  parts <- expand.grid(Split = split_levels, Window = window_names,
+                       stringsAsFactors = FALSE)
+  parts$Name <- apply(parts, 1, function(r) {
+    paste(stats::na.omit(c(
+      if (!is.na(r[["Split"]])) paste0(split_by, " = ", r[["Split"]]),
+      if (!is.na(r[["Window"]])) {
+        w <- windows[[r[["Window"]]]]
+        paste0(r[["Window"]], " (days ", w[1], "-", w[2], ")")
+      })), collapse = " \u00b7 ")
+  })
+
   results <- list()
 
-  for (lv in levels_split) {
-    part <- data[!is.na(data[[split_by]]) &
-                   as.character(data[[split_by]]) == lv, , drop = FALSE]
+  for (i in seq_len(nrow(parts))) {
+    keep_rows <- rep(TRUE, nrow(data))
+    if (!is.na(parts$Split[i])) {
+      keep_rows <- keep_rows & !is.na(data[[split_by]]) &
+        as.character(data[[split_by]]) == parts$Split[i]
+    }
+    if (!is.na(parts$Window[i])) {
+      w <- windows[[parts$Window[i]]]
+      day <- floor(data[[spec$day_var]])
+      keep_rows <- keep_rows & !is.na(day) & day >= w[1] & day <= w[2]
+    }
+    part <- data[keep_rows, , drop = FALSE]
+    nm <- parts$Name[i]
     n_animals <- length(unique(part[[spec$subject_var]]))
     if (n_animals < 6) {
-      notes <- c(notes, paste0(split_by, " = ", lv, ": only ", n_animals,
+      notes <- c(notes, paste0(nm, ": only ", n_animals,
                                " animals, skipped."))
       next
     }
     step_progress <- if (is.function(progress)) {
-      function(msg) progress(paste0(split_by, " = ", lv, ": ", msg))
+      function(msg) progress(paste0(nm, ": ", msg))
     }
-    results[[lv]] <- tryCatch(
+    results[[nm]] <- tryCatch(
       driver_workflow_core(part, inner, step_progress),
       error = function(e) {
-        notes <<- c(notes, paste0(split_by, " = ", lv, ": ",
-                                  conditionMessage(e)))
+        notes <<- c(notes, paste0(nm, ": ", conditionMessage(e)))
         NULL
       }
     )
@@ -429,8 +468,10 @@ driver_workflow_split <- function(data, spec, progress) {
          call. = FALSE)
   }
 
-  structure(list(results = results, split_by = split_by, spec = spec,
-                 notes = notes),
+  structure(list(results = results, split_by = split_by,
+                 windows = windows, parts = parts[parts$Name %in%
+                                                    names(results), ],
+                 spec = spec, notes = notes),
             class = "metabo_app_split")
 }
 
@@ -503,6 +544,22 @@ driver_workflow_core <- function(data, spec, progress = NULL) {
   }
 
   driver_vars <- c(spec$drivers, terms$Column)
+
+  # Mechanisms split into between- and within-animal parts
+  mechanism_labels <- NULL
+
+  if (isTRUE(spec$within_between) && length(spec$mechanisms)) {
+    common <- mt_within_between(common, spec$mechanisms, spec$subject_var)
+    new_mech <- as.vector(rbind(paste0(spec$mechanisms, "_between"),
+                                paste0(spec$mechanisms, "_within")))
+    mechanism_labels <- data.frame(
+      Column = new_mech,
+      Label = paste(rep(spec$mechanisms, each = 2),
+                    c("(between animals)", "(within animal)")),
+      stringsAsFactors = FALSE)
+    spec$mechanisms_original <- spec$mechanisms
+    spec$mechanisms <- new_mech
+  }
 
   analysis <- mt_analysis(
     common,
@@ -684,6 +741,7 @@ driver_workflow_core <- function(data, spec, progress = NULL) {
       warnings = warnings,
       timings = timings,
       interaction_terms = terms,
+      mechanism_labels = mechanism_labels,
       random_effects = random_effects,
       effects = effects,
       bootstrap = boot,
@@ -707,9 +765,12 @@ app_partitions <- function(result) {
     vp <- att[[nm]]$variance_partition
     tab <- vp$partition_table
     label <- tab$Variable
-    if (!is.null(terms) && nrow(terms)) {
-      hit <- match(label, terms$Column)
-      label[!is.na(hit)] <- terms$Label[hit[!is.na(hit)]]
+    lookup <- rbind(
+      if (!is.null(terms) && nrow(terms)) terms[, c("Column", "Label")],
+      result$mechanism_labels)
+    if (!is.null(lookup) && nrow(lookup)) {
+      hit <- match(label, lookup$Column)
+      label[!is.na(hit)] <- lookup$Label[hit[!is.na(hit)]]
     }
     data.frame(
       Analysis = nm,
@@ -742,7 +803,7 @@ app_driver_export <- function(result, fun) {
   parts <- lapply(names(result$results), function(nm) {
     tab <- fun(result$results[[nm]])
     if (is.null(tab)) return(NULL)
-    cbind(stats::setNames(data.frame(nm), result$split_by), tab)
+    cbind(Part = nm, tab)
   })
   do.call(rbind, parts)
 }

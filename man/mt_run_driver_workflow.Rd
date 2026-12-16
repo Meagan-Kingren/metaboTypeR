@@ -23,6 +23,14 @@ gets a random intercept per run.}
 \item{split_by}{Run the whole attribution separately within
 each level of this column (e.g. at each housing
 temperature).}
+\item{windows}{Named list of day ranges, e.g.
+\code{list(Acute = c(1, 3), Chronic = c(7, 13))}: the
+attribution is run separately in each window (and each
+level of \code{split_by}), using the day column.}
+\item{within_between}{If \code{TRUE}, each mechanism is split
+into its between-animal part (the animal's mean) and its
+within-animal part (hour-to-hour deviation from that
+mean), attributed separately. See \code{\link[=mt_within_between]{mt_within_between()}}.}
 \item{bootstrap}{Number of bootstrap resamples of animals
 for confidence intervals on the shares (0 = none).}
 \item{seed}{Random seed for the bootstrap.}

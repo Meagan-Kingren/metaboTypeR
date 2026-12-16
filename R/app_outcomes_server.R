@@ -101,6 +101,7 @@ app_outcomes_server <- function(input, output, session, current_data) {
     days <- range(phase_table()$exp.phase_day[phase_table()$Full])
     shiny::updateSliderInput(session, "oc_days", min = days[1],
                              max = days[2], value = days)
+    update_window_sliders(session, input, "oc_w", days)
   })
 
   shiny::observeEvent(list(input$oc_domain, catalog()), {
@@ -193,9 +194,77 @@ app_outcomes_server <- function(input, output, session, current_data) {
     {
       comparison(NULL)
       comparison_error(NULL)
+      windows_result(NULL)
+      windows_error(NULL)
     },
     ignoreInit = TRUE
   )
+
+  windows_result <- shiny::reactiveVal(NULL)
+  windows_error <- shiny::reactiveVal(NULL)
+
+  shiny::observeEvent(input$oc_run, {
+    windows_result(NULL)
+    windows_error(NULL)
+    if (!isTRUE(input$oc_windows_on)) return()
+    out <- shiny::withProgress(message = "Comparing windows", value = 0.5, {
+      tryCatch(
+        mt_compare_windows(
+          active_table(), input$oc_outcome, factors = input$oc_factors,
+          windows = read_windows(input, "oc_w"),
+          covariates = parse_covariates(input$oc_cov),
+          run_effect = !isFALSE(input$oc_run_effect)
+        ),
+        error = function(e) {
+          windows_error(conditionMessage(e))
+          NULL
+        }
+      )
+    })
+    windows_result(out)
+  }, priority = -1)
+
+  output$oc_windows_results <- shiny::renderUI({
+    if (!is.null(windows_error())) {
+      return(shiny::div(class = "alert alert-danger",
+                        shiny::strong("Window comparison failed: "),
+                        windows_error()))
+    }
+    r <- windows_result()
+    if (is.null(r)) return(NULL)
+    a <- r$anova
+    tests <- a[grepl("Window", a$Effect) & a$Effect != "Window", ]
+    bslib::card(
+      bslib::card_header("Early vs late"),
+      shiny::p(class = "small mb-1", paste0(
+        "Group differences in each window, from one mixed model with ",
+        "window as a within-animal factor. ",
+        paste(sprintf("%s: p = %s", gsub(":", " x ", tests$Effect),
+                      format_p(tests$`Pr(>F)`)), collapse = "; "),
+        " (does the effect differ between windows?).")),
+      shiny::plotOutput("oc_windows_plot", height = "300px"),
+      shiny::div(style = "overflow-x: auto;",
+                 shiny::tableOutput("oc_windows_table"))
+    )
+  })
+
+  output$oc_windows_plot <- shiny::renderPlot({
+    r <- windows_result()
+    shiny::req(r)
+    app_plot_window_effects(r, outcome_info()$label)
+  }, res = 96)
+
+  output$oc_windows_table <- shiny::renderTable({
+    r <- windows_result()
+    shiny::req(r)
+    e <- r$effects
+    data.frame(Factor = e$Factor, Window = paste0(e$Window, " (days ",
+                                                  e$Days, ")"),
+               Comparison = e$Comparison,
+               Difference = sprintf("%+.3g", e$Estimate),
+               `95% CI` = sprintf("%.3g to %.3g", e$lower.CL, e$upper.CL),
+               p = format_p(e$p), check.names = FALSE)
+  }, striped = TRUE, spacing = "s")
 
   shiny::observeEvent(input$oc_run, {
 

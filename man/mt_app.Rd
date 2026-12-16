@@ -4,10 +4,13 @@
 \alias{mt_app}
 \title{Build the metaboTypeR Shiny App Object}
 \usage{
-mt_app(max_upload_mb = 500)
+mt_app(max_upload_mb = 500, theme = c("dark", "light"))
 }
 \arguments{
 \item{max_upload_mb}{Largest upload accepted, in megabytes.}
+
+\item{theme}{\code{"dark"} (default) or \code{"light"} interface and
+figures.}
 }
 \value{
 A \code{shiny.appobj}.

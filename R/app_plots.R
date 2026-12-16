@@ -11,15 +11,65 @@ utils::globalVariables(
     "exp.phase_day", "Group", "se", "Mean", "lower.CL", "upper.CL",
     "ZT", "Day", "SE", "Share", "Component", "Difference",
     "EnergyBalance", "MassChange", "Label_axis", "Text", "R2_lower",
-    "R2_upper", "Estimate", "Row")
+    "R2_upper", "Estimate", "Row", "Path", "Type", "lower", "upper",
+    "Window")
 )
 
 app_colors <- c(
-  adjustment = "#9AA5B1",
-  driver = "#2F6DB5",
-  mechanism = "#D9822B",
-  general = "#5B8C5A"
+  adjustment = "#8D99A6",
+  driver = "#4A86D8",
+  mechanism = "#E3933F",
+  general = "#6FA36D"
 )
+
+
+# ------------------------------------------------------------
+# Light and dark styling
+# ------------------------------------------------------------
+
+# The app's look: "dark" (default) or "light", set by mt_app().
+
+app_mode <- function() {
+  mode <- getOption("metaboTypeR.theme", "dark")
+  if (identical(mode, "light")) "light" else "dark"
+}
+
+
+# Colours for plot backgrounds, text and reference marks.
+
+app_ink <- function() {
+  if (app_mode() == "dark") {
+    list(bg = "#161a20", text = "#e4e7eb", muted = "#a3adb9",
+         grid = "#2b313a", ref = "#6c7682", band = "#262c35",
+         err = "#cdd4dc", accent = "#6FA8F5")
+  } else {
+    list(bg = "#ffffff", text = "#1f2328", muted = "#59636e",
+         grid = "#e6e8eb", ref = "#9aa1a9", band = "#e9ecef",
+         err = "#3d444d", accent = "#2F6DB5")
+  }
+}
+
+
+# theme_minimal() matched to the app's light or dark look.
+
+app_theme <- function(base_size = 13) {
+  ink <- app_ink()
+  ggplot2::theme_minimal(base_size = base_size) +
+    ggplot2::theme(
+      plot.background = ggplot2::element_rect(fill = ink$bg, colour = NA),
+      panel.background = ggplot2::element_rect(fill = ink$bg, colour = NA),
+      legend.background = ggplot2::element_rect(fill = ink$bg, colour = NA),
+      legend.key = ggplot2::element_rect(fill = ink$bg, colour = NA),
+      text = ggplot2::element_text(colour = ink$text),
+      axis.text = ggplot2::element_text(colour = ink$muted),
+      axis.title = ggplot2::element_text(colour = ink$text),
+      strip.text = ggplot2::element_text(colour = ink$text),
+      legend.text = ggplot2::element_text(colour = ink$text),
+      panel.grid.major = ggplot2::element_line(colour = ink$grid),
+      panel.grid.minor = ggplot2::element_line(colour = ink$grid,
+                                               linewidth = 0.25)
+    )
+}
 
 
 app_plot_ladder <- function(result) {
@@ -38,6 +88,7 @@ app_plot_ladder <- function(result) {
   ggplot2::ggplot(steps, ggplot2::aes(x = Step, y = R2, fill = Fill)) +
     ggplot2::geom_col(width = 0.6) +
     ggplot2::geom_text(ggplot2::aes(label = Label), vjust = -0.3,
+                       colour = app_ink()$text,
                        size = 4, lineheight = 0.9) +
     ggplot2::scale_fill_manual(values = app_colors, guide = "none") +
     ggplot2::scale_y_continuous(
@@ -45,7 +96,7 @@ app_plot_ladder <- function(result) {
       expand = ggplot2::expansion(mult = c(0, 0.02))
     ) +
     ggplot2::labs(x = NULL, y = "Marginal R\u00b2 (fixed effects)") +
-    ggplot2::theme_minimal(base_size = 14) +
+    app_theme(base_size = 14) +
     ggplot2::theme(panel.grid.major.x = ggplot2::element_blank(),
                    panel.grid.minor = ggplot2::element_blank())
 }
@@ -89,7 +140,7 @@ app_plot_partition <- function(result, analysis_name) {
   if (has_ci) {
     p <- p + ggplot2::geom_errorbar(
       ggplot2::aes(xmin = R2_lower, xmax = R2_upper), width = 0.2,
-      colour = "grey25", orientation = "y")
+      colour = app_ink()$err, orientation = "y")
   }
 
   p +
@@ -98,14 +149,15 @@ app_plot_partition <- function(result, analysis_name) {
                                                          na.rm = TRUE)
                                     else Shapley_R2,
                                     label = Text),
+                       colour = app_ink()$text,
                        hjust = -0.08, size = 3.8, lineheight = 0.9) +
-    ggplot2::geom_vline(xintercept = 0, colour = "grey60") +
+    ggplot2::geom_vline(xintercept = 0, colour = app_ink()$ref) +
     ggplot2::coord_cartesian(
       xlim = c(min(0, if (has_ci) tab$R2_lower, tab$Shapley_R2,
                    na.rm = TRUE), xmax * 1.7)
     ) +
     ggplot2::labs(x = "Shapley share of marginal R\u00b2", y = NULL) +
-    ggplot2::theme_minimal(base_size = 14) +
+    app_theme(base_size = 14) +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
                    panel.grid.minor = ggplot2::element_blank())
 }
@@ -125,17 +177,17 @@ app_plot_driver_effects <- function(effects, outcome) {
   e$Row <- factor(e$Row, levels = rev(unique(e$Row)))
 
   ggplot2::ggplot(e, ggplot2::aes(x = Estimate * k, y = Row)) +
-    ggplot2::geom_vline(xintercept = 0, colour = "grey60") +
+    ggplot2::geom_vline(xintercept = 0, colour = app_ink()$ref) +
     ggplot2::geom_errorbar(ggplot2::aes(xmin = lower.CL * k,
                                         xmax = upper.CL * k),
-                           width = 0.2, colour = "grey25",
+                           width = 0.2, colour = app_ink()$err,
                            orientation = "y") +
     ggplot2::geom_point(size = 2.6, colour = app_colors[["driver"]]) +
     ggplot2::labs(
       x = paste0("Difference in ", outcome,
                  if (use_day) " (x 24 = per day)" else ""),
       y = NULL) +
-    ggplot2::theme_minimal(base_size = 13) +
+    app_theme(base_size = 13) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 }
 
@@ -184,7 +236,7 @@ app_plot_timeline <- function(data, variable, by = "run_id",
     p <- p + ggplot2::geom_rect(
       data = bands, inherit.aes = FALSE,
       ggplot2::aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf),
-      fill = "grey85", alpha = 0.6
+      fill = app_ink()$band, alpha = 0.6
     )
   }
 
@@ -194,7 +246,7 @@ app_plot_timeline <- function(data, variable, by = "run_id",
       breaks = seq(0, max(means$hour, 24) + 24, by = 24)
     ) +
     ggplot2::labs(x = "Experimental hour", y = variable, colour = NULL) +
-    ggplot2::theme_minimal(base_size = 13) +
+    app_theme(base_size = 13) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 }
@@ -256,7 +308,7 @@ app_plot_outcome_time <- function(table, outcome, factors, label,
     ggplot2::geom_point(size = 1.4) +
     ggplot2::labs(x = "Experimental day", y = wrap_label(label),
                   colour = NULL, fill = NULL) +
-    ggplot2::theme_minimal(base_size = 12) +
+    app_theme(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 
@@ -282,12 +334,12 @@ app_plot_outcome_animals <- function(table, outcome, factors, label,
   p <- ggplot2::ggplot(a, ggplot2::aes(x = Group, y = value,
                                        colour = Group)) +
     ggplot2::geom_boxplot(outlier.shape = NA, width = 0.55,
-                          colour = "grey45") +
+                          colour = app_ink()$muted, fill = app_ink()$band) +
     ggplot2::geom_jitter(width = 0.12, height = 0, size = 1.8,
                          alpha = 0.8) +
     ggplot2::labs(x = NULL, y = wrap_label(label)) +
     ggplot2::guides(colour = "none") +
-    ggplot2::theme_minimal(base_size = 12) +
+    app_theme(base_size = 12) +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 30,
                                                        hjust = 1),
                    panel.grid.minor = ggplot2::element_blank())
@@ -312,7 +364,7 @@ app_plot_emmeans <- function(comparison, label) {
                              size = 0.5) +
     ggplot2::labs(x = NULL, y = wrap_label(label)) +
     ggplot2::guides(colour = "none") +
-    ggplot2::theme_minimal(base_size = 12) +
+    app_theme(base_size = 12) +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 30,
                                                        hjust = 1),
                    panel.grid.minor = ggplot2::element_blank())
@@ -348,7 +400,7 @@ app_plot_daily_profile <- function(profile, factors, subject_var, label,
   ggplot2::ggplot(m, ggplot2::aes(x = ZT, y = mean, colour = Group,
                                   fill = Group)) +
     ggplot2::annotate("rect", xmin = dark_start, xmax = 24,
-                      ymin = -Inf, ymax = Inf, fill = "grey85",
+                      ymin = -Inf, ymax = Inf, fill = app_ink()$band,
                       alpha = 0.6) +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = mean - se,
                                       ymax = mean + se),
@@ -358,7 +410,7 @@ app_plot_daily_profile <- function(profile, factors, subject_var, label,
                                 limits = c(0, 24)) +
     ggplot2::labs(x = "Hours after lights-on (ZT)",
                   y = wrap_label(label), colour = NULL, fill = NULL) +
-    ggplot2::theme_minimal(base_size = 12) +
+    app_theme(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 }
@@ -386,7 +438,7 @@ app_plot_trajectory <- function(r, label) {
     ) +
     ggplot2::labs(x = "Experimental day", y = wrap_label(label, 28),
                   colour = NULL, fill = NULL) +
-    ggplot2::theme_minimal(base_size = 13) +
+    app_theme(base_size = 13) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 }
@@ -417,11 +469,11 @@ app_plot_ee_shares <- function(table, factors) {
                                      fill = Component)) +
     ggplot2::geom_col(width = 0.65) +
     ggplot2::scale_fill_manual(
-      values = c("Resting" = "#9DB4CF", "Activity" = "#2F6DB5",
+      values = c("Resting" = "#8FA6C2", "Activity" = "#4A86D8",
                  "Food (TEF)" = "#E39B3B"),
       breaks = c("Resting", "Activity", "Food (TEF)")) +
     ggplot2::labs(x = NULL, y = "Share of mean EE (%)", fill = NULL) +
-    ggplot2::theme_minimal(base_size = 12) +
+    app_theme(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    axis.text.x = ggplot2::element_text(angle = 30,
                                                        hjust = 1),
@@ -441,14 +493,14 @@ app_plot_thermo_cost <- function(result, label) {
     ct$Comparison
 
   p <- ggplot2::ggplot(ct, ggplot2::aes(x = Group, y = Difference)) +
-    ggplot2::geom_hline(yintercept = 0, colour = "grey60") +
+    ggplot2::geom_hline(yintercept = 0, colour = app_ink()$ref) +
     ggplot2::geom_pointrange(ggplot2::aes(ymin = lower.CL,
                                           ymax = upper.CL),
-                             colour = "#2F6DB5", size = 0.5) +
+                             colour = app_ink()$accent, size = 0.5) +
     ggplot2::labs(x = NULL,
                   y = wrap_label(paste0("Extra ", label, ", ",
                                         ct$Comparison[1]))) +
-    ggplot2::theme_minimal(base_size = 12) +
+    app_theme(base_size = 12) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 
   if ("Phase" %in% names(ct)) p <- p + ggplot2::facet_wrap(~ Phase)
@@ -477,16 +529,16 @@ app_plot_energy_balance <- function(check, table) {
   }
 
   ggplot2::ggplot(a, ggplot2::aes(x = EnergyBalance, y = MassChange)) +
-    ggplot2::geom_hline(yintercept = 0, colour = "grey70") +
-    ggplot2::geom_vline(xintercept = 0, colour = "grey70") +
-    ggplot2::geom_smooth(method = "lm", formula = y ~ x, colour = "grey30",
+    ggplot2::geom_hline(yintercept = 0, colour = app_ink()$ref) +
+    ggplot2::geom_vline(xintercept = 0, colour = app_ink()$ref) +
+    ggplot2::geom_smooth(method = "lm", formula = y ~ x, colour = app_ink()$muted,
                          linewidth = 0.6, se = TRUE) +
     ggplot2::geom_point(ggplot2::aes(colour = Group), size = 2,
                         alpha = 0.85) +
     ggplot2::labs(x = "Mean energy balance (kcal/day)",
                   y = "Body mass trend (g/day)", colour = NULL) +
     ggplot2::guides(colour = ggplot2::guide_legend(nrow = 2)) +
-    ggplot2::theme_minimal(base_size = 12) +
+    app_theme(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 }

@@ -196,10 +196,11 @@ testthat::test_that("split analyses run within each level", {
                    interactions = "injury:housing_temp"))
 
   testthat::expect_s3_class(r, "metabo_app_split")
-  testthat::expect_equal(names(r$results), c("RT", "TN"))
+  testthat::expect_equal(names(r$results),
+                         c("housing_temp = RT", "housing_temp = TN"))
   testthat::expect_match(r$notes, "constant within each part")
 
-  rt <- r$results$RT
+  rt <- r$results[["housing_temp = RT"]]
   testthat::expect_equal(rt$spec$drivers, "injury")
   testthat::expect_equal(length(rt$spec$interactions), 0)
   testthat::expect_equal(rt$n_subjects, 12)
@@ -207,11 +208,11 @@ testthat::test_that("split analyses run within each level", {
   inj <- vapply(r$results, function(x) {
     x$effects$Estimate[x$effects$Variable == "injury"]
   }, numeric(1))
-  testthat::expect_gt(inj[["RT"]], inj[["TN"]])
+  testthat::expect_gt(inj[["housing_temp = RT"]], inj[["housing_temp = TN"]])
 
   both <- metaboTypeR:::app_driver_export(r, metaboTypeR:::app_partitions)
-  testthat::expect_true("housing_temp" %in% names(both))
-  testthat::expect_setequal(unique(both$housing_temp), c("RT", "TN"))
+  testthat::expect_setequal(unique(both$Part),
+                            c("housing_temp = RT", "housing_temp = TN"))
 })
 
 

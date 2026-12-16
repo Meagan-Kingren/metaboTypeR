@@ -7,16 +7,14 @@
 
 app_ui <- function() {
 
-  theme <- bslib::bs_theme(
-    version = 5,
-    primary = "#2F6DB5"
-  )
+  theme <- app_bs_theme()
 
   bslib::page_navbar(
     title = "metaboTypeR",
     id = "nav",
     theme = theme,
     fillable = FALSE,
+    header = shiny::tags$head(shiny::tags$style(shiny::HTML(app_css()))),
 
     app_import_ui(),
 
@@ -176,6 +174,30 @@ app_ui <- function() {
               )
             ),
             bslib::accordion_panel(
+              "Time windows",
+              shiny::checkboxInput("drv_windows_on",
+                                   "Attribute separately in two windows",
+                                   FALSE),
+              window_inputs("drv_w"),
+              shiny::helpText(
+                "E.g. acute vs chronic: shows whether the drivers and",
+                "mechanisms shift over the experiment. Uses the day",
+                "column."
+              )
+            ),
+            bslib::accordion_panel(
+              "Within vs between animals",
+              shiny::checkboxInput(
+                "drv_within_between",
+                "Split each mechanism into between- and within-animal parts",
+                FALSE),
+              shiny::helpText(
+                "Between: do animals that eat more (on average) spend",
+                "more energy? Within: does an animal spend more in the",
+                "hours it eats more? Doubles the number of mechanisms."
+              )
+            ),
+            bslib::accordion_panel(
               "Confidence intervals",
               shiny::numericInput("drv_bootstrap",
                                   "Bootstrap resamples of animals",
@@ -250,6 +272,8 @@ app_ui <- function() {
       shiny::uiOutput("results_body")
     ),
 
+    app_mediation_ui(),
+
     bslib::nav_spacer(),
     bslib::nav_item(
       shiny::tags$span(
@@ -257,5 +281,79 @@ app_ui <- function() {
         paste0("v", utils::packageVersion("metaboTypeR"))
       )
     )
+  )
+}
+
+
+
+# ------------------------------------------------------------
+# Light and dark Bootstrap themes
+# ------------------------------------------------------------
+
+app_bs_theme <- function() {
+  if (app_mode() == "dark") {
+    bslib::bs_theme(
+      version = 5,
+      bg = "#0f1216",
+      fg = "#e4e7eb",
+      primary = "#4A86D8",
+      secondary = "#4b5563",
+      success = "#5FA35D",
+      info = "#4BA3C7",
+      warning = "#E0A43A",
+      danger = "#E06C5F",
+      "card-bg" = "#161a20",
+      "card-border-color" = "#262c35",
+      "input-bg" = "#1b2027",
+      "input-border-color" = "#353c46",
+      "border-color" = "#2b313a",
+      "navbar-bg" = "#0b0d10",
+      "table-striped-bg" = "rgba(255, 255, 255, 0.035)",
+      "accordion-bg" = "#161a20",
+      "accordion-button-active-bg" = "#1d2836",
+      "accordion-button-active-color" = "#e4e7eb"
+    )
+  } else {
+    bslib::bs_theme(version = 5, primary = "#2F6DB5")
+  }
+}
+
+
+app_css <- function() {
+  if (app_mode() != "dark") return("")
+  paste(
+    # light alerts and backgrounds would glare on a dark page
+    ".alert-light { background-color: #1b2027; color: #d6dbe1;",
+    "  border-color: #2b313a !important; }",
+    ".alert-info { background-color: #13283a; color: #cfe3f5;",
+    "  border-color: #1f4566; }",
+    ".alert-warning { background-color: #33270f; color: #f1dcb0;",
+    "  border-color: #5c4518; }",
+    ".alert-danger { background-color: #3a1715; color: #f3c9c4;",
+    "  border-color: #6b2722; }",
+    ".alert-secondary { background-color: #20252c; color: #d6dbe1;",
+    "  border-color: #333a44; }",
+    ".bg-light { background-color: #1b2027 !important; }",
+    ".text-muted { color: #9aa4b1 !important; }",
+    ".card-header { background-color: #1b2027; }",
+    ".selectize-input, .selectize-dropdown { background: #1b2027 !important;",
+    "  color: #e4e7eb !important; border-color: #353c46 !important; }",
+    ".selectize-input input { color: #e4e7eb !important; }",
+    ".selectize-dropdown .active { background: #24415f !important; }",
+    ".selectize-input .item { color: #e4e7eb; }",
+    ".irs--shiny .irs-line { background: #2b313a; border-color: #2b313a; }",
+    ".irs--shiny .irs-grid-text, .irs--shiny .irs-min, .irs--shiny .irs-max",
+    "  { color: #9aa4b1; background: transparent; }",
+    ".shiny-file-input-progress .progress-bar { background-color: #4A86D8; }",
+    ".form-control::placeholder { color: #7c8693; }",
+    ".shiny-notification { background: #1b2027; color: #e4e7eb;",
+    "  border-color: #353c46; }",
+    "pre, code { background: #1b2027; color: #e4e7eb; }",
+    ".accordion-button::after { filter: invert(0.8) grayscale(1); }",
+    ".accordion-button:not(.collapsed)::after { filter: invert(0.8) grayscale(1); }",
+    ".btn-default, .btn-outline-secondary { color: #d6dbe1;",
+    "  border-color: #3a424d; background-color: #1b2027; }",
+    ".btn-default:hover { background-color: #24415f; color: #fff; }",
+    sep = "\n"
   )
 }

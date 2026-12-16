@@ -47,6 +47,16 @@ app_outcomes_ui <- function() {
               "Phases with fewer than 10 hours of data (partial",
               "phases at the start and end of a run) are left out."
             )
+          ),
+          bslib::accordion_panel(
+            "Early vs late",
+            shiny::checkboxInput("oc_windows_on",
+                                 "Also compare two time windows", FALSE),
+            window_inputs("oc_w"),
+            shiny::helpText(
+              "Tests whether group differences change between the",
+              "windows (e.g. acute vs chronic) in one model."
+            )
           )
         ),
         shiny::actionButton("oc_run", "Compare groups",
@@ -68,6 +78,7 @@ app_outcomes_ui <- function() {
         )
       ),
       shiny::uiOutput("oc_results"),
+      shiny::uiOutput("oc_windows_results"),
       bslib::card(
         bslib::card_header("Download"),
         shiny::div(

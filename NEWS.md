@@ -5,6 +5,37 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Mediation, time windows, within/between animals, dark interface
+
+- **Mediation.** New `mt_mediation()` splits a treatment's effect on an
+  outcome (e.g. burn on TEE) into the part carried by each measured mediator
+  (food intake, activity, body mass, ...) and the direct remainder, from
+  animal means over the selected days, adjusted for other factors,
+  covariates (e.g. lean mass) and run, with bootstrap intervals. Optional
+  windows (acute vs chronic) and subgroups (e.g. within each housing
+  temperature). New **Mediation** tab.
+- **Early vs late.** New `mt_compare_windows()` estimates group differences
+  in two or more windows from one mixed model with window as a within-animal
+  factor and tests whether they differ (factor x window). The Outcomes tab has
+  an "Early vs late" option.
+- **Within vs between animals.** New `mt_within_between()` splits a
+  variable into each animal's mean and the hour-to-hour deviation from it.
+  The driver workflow (`spec$within_between`) attributes the two parts of
+  each mechanism separately.
+- **Driver windows.** `spec$windows` runs the attribution separately in each
+  window (combined with `split_by` if given). Split results are now named by
+  part, e.g. "housing_temp = RT" or "Acute (days 1-3)", and exports have a
+  `Part` column.
+- **Dark interface.** The app is dark by default, with matching figures;
+  `launch_metaboTypeR(theme = "light")` or `mt_app(theme = "light")` gives the
+  light version.
+- In the burn data: burn raises daily TEE by about 0.54 kcal/day (lean mass,
+  housing via run), and almost none of it runs through food intake or
+  activity (direct part 0.56); the effect grows from acute days 1-3 (+0.33,
+  p = 0.18) to chronic days 7-14 (+0.63, p = 0.007; injury x window
+  p = 0.008). In the drivers, between-animal food intake matters acutely,
+  within-animal (hour-to-hour) food intake and activity chronically.
+
 ## Drivers: effect sizes, interactions, runs, subgroups and intervals
 
 - **Shares vs effect sizes.** Driver results now show each driver's effect in

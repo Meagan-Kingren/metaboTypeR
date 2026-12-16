@@ -24,7 +24,7 @@ comparison_results_ui <- function(r, error, prefix, subject_var,
     return(shiny::div(
       class = "alert alert-light border",
       "Press ", shiny::strong("Compare groups"), " to fit the model",
-      if (adjust) " with body mass as a covariate", "."
+      if (adjust) " with the chosen covariate (ANCOVA)", "."
     ))
   }
 

@@ -10,6 +10,8 @@
 #' row per animal per time bin, as a .csv, .tsv or .rds file.
 #'
 #' @param max_upload_mb Largest upload accepted, in megabytes.
+#' @param theme `"dark"` (default) or `"light"` interface and
+#'   figures.
 #' @param ... Passed to [shiny::runApp()], for example
 #'   `launch.browser = TRUE` or `port = 4321`.
 #'
@@ -22,9 +24,10 @@
 #'
 #' @export
 
-launch_metaboTypeR <- function(max_upload_mb = 500, ...) {
+launch_metaboTypeR <- function(max_upload_mb = 500,
+                               theme = c("dark", "light"), ...) {
 
-  shiny::runApp(mt_app(max_upload_mb = max_upload_mb), ...)
+  shiny::runApp(mt_app(max_upload_mb = max_upload_mb, theme = theme), ...)
 }
 
 
@@ -40,9 +43,11 @@ launch_metaboTypeR <- function(max_upload_mb = 500, ...) {
 #'
 #' @export
 
-mt_app <- function(max_upload_mb = 500) {
+mt_app <- function(max_upload_mb = 500, theme = c("dark", "light")) {
 
-  options(shiny.maxRequestSize = max_upload_mb * 1024^2)
+  theme <- match.arg(theme)
+  options(shiny.maxRequestSize = max_upload_mb * 1024^2,
+          metaboTypeR.theme = theme)
 
   shiny::shinyApp(ui = app_ui(), server = app_server)
 }
