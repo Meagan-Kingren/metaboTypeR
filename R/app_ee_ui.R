@@ -94,9 +94,14 @@ app_ee_ui <- function() {
                               "activity and food.")
             ),
             bslib::card(
-              bslib::card_header(shiny::textOutput("ee_metric_title",
-                                                   inline = TRUE)),
-              shiny::plotOutput("ee_metric_plot", height = "320px")
+              bslib::card_header(
+                class = "d-flex justify-content-between align-items-center",
+                shiny::textOutput("ee_metric_title", inline = TRUE),
+                shiny::div(class = "small",
+                           shiny::checkboxInput("ee_show_animals",
+                                                "Show each animal", FALSE))
+              ),
+              hover_plot_output("ee_metric_plot", "320px")
             )
           ),
           shiny::uiOutput("ee_results"),
@@ -178,7 +183,7 @@ app_ee_ui <- function() {
             col_widths = c(7, 5),
             bslib::card(
               bslib::card_header("Energy balance vs body mass change"),
-              shiny::plotOutput("eb_plot", height = "360px")
+              hover_plot_output("eb_plot", "360px")
             ),
             bslib::card(
               bslib::card_header("What it means"),

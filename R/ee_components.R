@@ -201,8 +201,10 @@ mt_ee_decomposition <- function(
   animal_vars <- animal_level_vars(data, subject_var, skip = skip)
   animal_covariates <- animal_level_numeric(data, subject_var, skip = skip)
   first <- !duplicated(as.character(data[[subject_var]]))
-  lookup <- data[first, c(subject_var, intersect("run_id", names(data)),
-                          animal_vars, animal_covariates), drop = FALSE]
+  lookup <- data[first, unique(c(subject_var,
+                                 intersect(c("run_id", "Animal", "animal"),
+                                           names(data)),
+                                 animal_vars, animal_covariates)), drop = FALSE]
   lookup[[subject_var]] <- as.character(lookup[[subject_var]])
   out[[subject_var]] <- as.character(out[[subject_var]])
   out <- merge(out, lookup, by = subject_var, all.x = TRUE, sort = FALSE)

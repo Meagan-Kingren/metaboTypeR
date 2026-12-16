@@ -165,7 +165,7 @@ app_rhythm_server <- function(input, output, session, current_data) {
   # Plots
   # ----------------------------------------------------------
 
-  output$rh_profile_plot <- shiny::renderPlot({
+  rh_profile_plot <- shiny::reactive({
     shiny::req(length(input$rh_factors) > 0, daily_table())
     l <- lights()
     prof <- mt_daily_profile(
@@ -178,11 +178,13 @@ app_rhythm_server <- function(input, output, session, current_data) {
     app_plot_daily_profile(
       prof, input$rh_factors, input$subject_var,
       if (nzchar(v$unit)) paste0(v$label, " (", v$unit, ")") else v$label,
-      dark_start = (l[["off"]] - l[["on"]]) %% 24
+      dark_start = (l[["off"]] - l[["on"]]) %% 24,
+      show_animals = isTRUE(input$rh_show_animals)
     )
-  }, res = 96)
+  })
+  register_hover_plot(input, output, "rh_profile_plot", rh_profile_plot)
 
-  output$rh_metric_plot <- shiny::renderPlot({
+  rh_metric_plot <- shiny::reactive({
     shiny::req(length(input$rh_factors) > 0)
     tab <- metric_table()
     shiny::req(input$rh_metric %in% names(tab))
@@ -191,9 +193,11 @@ app_rhythm_server <- function(input, output, session, current_data) {
                                metric_info()$label)
     } else {
       app_plot_outcome_time(tab, input$rh_metric, input$rh_factors,
-                            metric_info()$label, input$rh_days)
+                            metric_info()$label, input$rh_days,
+                            show_animals = isTRUE(input$rh_show_animals))
     }
-  }, res = 96)
+  })
+  register_hover_plot(input, output, "rh_metric_plot", rh_metric_plot)
 
   # ----------------------------------------------------------
   # Comparison

@@ -170,18 +170,20 @@ app_ee_server <- function(input, output, session, current_data,
     app_plot_ee_shares(tab, input$ee_factors)
   }, res = 96)
 
-  output$ee_metric_plot <- shiny::renderPlot({
+  ee_metric_plot <- shiny::reactive({
     shiny::req(length(input$ee_factors) > 0)
     tab <- ee_table()
     shiny::req(input$ee_metric %in% names(tab))
     if (per_day()) {
       app_plot_outcome_time(tab, input$ee_metric, input$ee_factors,
-                            metric_label(), input$ee_days)
+                            metric_label(), input$ee_days,
+                            show_animals = isTRUE(input$ee_show_animals))
     } else {
       app_plot_outcome_animals(tab, input$ee_metric, input$ee_factors,
                                metric_label())
     }
-  }, res = 96)
+  })
+  register_hover_plot(input, output, "ee_metric_plot", ee_metric_plot)
 
   comparison <- shiny::reactiveVal(NULL)
   comparison_error <- shiny::reactiveVal(NULL)
@@ -418,11 +420,12 @@ app_ee_server <- function(input, output, session, current_data,
     NULL
   })
 
-  output$eb_plot <- shiny::renderPlot({
+  eb_plot <- shiny::reactive({
     r <- eb_result()
     shiny::req(is.null(r$error))
     app_plot_energy_balance(r, th_table())
-  }, res = 96)
+  })
+  register_hover_plot(input, output, "eb_plot", eb_plot)
 
   output$eb_summary <- shiny::renderUI({
     r <- eb_result()

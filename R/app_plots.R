@@ -12,7 +12,7 @@ utils::globalVariables(
     "ZT", "Day", "SE", "Share", "Component", "Difference",
     "EnergyBalance", "MassChange", "Label_axis", "Text", "R2_lower",
     "R2_upper", "Estimate", "Row", "Path", "Type", "lower", "upper",
-    "Window")
+    "Window", ".line", ".g", ".x", "exp.phase_day", "value", "Group")
 )
 
 app_colors <- c(
@@ -240,15 +240,26 @@ app_plot_timeline <- function(data, variable, by = "run_id",
     )
   }
 
-  p +
+  p <- p +
     ggplot2::geom_line(linewidth = 0.6) +
     ggplot2::scale_x_continuous(
       breaks = seq(0, max(means$hour, 24) + 24, by = 24)
     ) +
     ggplot2::labs(x = "Experimental hour", y = variable, colour = NULL) +
     app_theme(base_size = 13) +
-    ggplot2::theme(legend.position = "bottom",
+    ggplot2::theme(legend.position = if (length(unique(means$by)) > 12)
+      "none" else "bottom",
                    panel.grid.minor = ggplot2::element_blank())
+
+  attr(p, "hover_data") <- data.frame(
+    .x = means$hour, .y = means$value,
+    .tip = vapply(seq_len(nrow(means)), function(i) {
+      tip_html(paste0(by, " ", means$by[i]),
+               paste0("Hour ", means$hour[i], " (day ",
+                      means$hour[i] %/% 24 + 1, ")"),
+               paste0(variable, ": ", tip_num(means$value[i])))
+    }, ""), stringsAsFactors = FALSE)
+  p
 }
 
 
@@ -286,25 +297,69 @@ outcome_plot_data <- function(table, outcome, factors, day_range) {
 
 
 app_plot_outcome_time <- function(table, outcome, factors, label,
-                                  day_range = NULL) {
+                                  day_range = NULL, show_animals = FALSE) {
 
   d <- outcome_plot_data(table, outcome, factors, day_range)
   if (!nrow(d)) return(NULL)
 
-  by <- c("Group", "exp.phase_day", if ("Phase" %in% names(d)) "Phase")
+  subject <- attr(table, "subject_var") %||% "subject.id"
+  phase <- "Phase" %in% names(d)
+  by <- c("Group", "exp.phase_day", if (phase) "Phase")
   m <- stats::aggregate(value ~ ., data = d[, c(by, "value")],
                         FUN = function(x) c(mean = mean(x),
                                             se = stats::sd(x) /
-                                              sqrt(length(x))))
+                                              sqrt(length(x)),
+                                            n = length(x)))
   m <- data.frame(m[, by, drop = FALSE], mean = m$value[, "mean"],
-                  se = m$value[, "se"])
+                  se = m$value[, "se"], n = m$value[, "n"])
   m$se[is.na(m$se)] <- 0
 
   p <- ggplot2::ggplot(m, ggplot2::aes(x = exp.phase_day, y = mean,
-                                       colour = Group, fill = Group)) +
+                                       colour = Group, fill = Group))
+
+  if (show_animals && subject %in% names(d)) {
+    keys <- unique(c(subject, by, intersect(c("Animal", "animal"),
+                                            names(d))))
+    a <- stats::aggregate(d$value, d[, keys, drop = FALSE], mean)
+    names(a)[ncol(a)] <- "value"
+    a$.id <- animal_title(table, a, subject)
+    a$.line <- paste(a[[subject]], if (phase) a$Phase)
+    p <- p +
+      ggplot2::geom_line(data = a, inherit.aes = FALSE,
+                         ggplot2::aes(x = exp.phase_day, y = value,
+                                      colour = Group, group = .line),
+                         alpha = 0.28, linewidth = 0.35) +
+      ggplot2::geom_point(data = a, inherit.aes = FALSE,
+                          ggplot2::aes(x = exp.phase_day, y = value,
+                                       colour = Group),
+                          size = 0.9, alpha = 0.45)
+    hover <- data.frame(.x = a$exp.phase_day, .y = a$value,
+                        .tip = vapply(seq_len(nrow(a)), function(i) {
+                          tip_html(a$.id[i], a$Group[i],
+                                   paste0("Day ", a$exp.phase_day[i],
+                                          if (phase) paste0(", ", a$Phase[i])),
+                                   paste0(label, ": ", tip_num(a$value[i])))
+                        }, ""),
+                        stringsAsFactors = FALSE)
+    if (phase) hover$Phase <- a$Phase
+  } else {
+    hover <- data.frame(.x = m$exp.phase_day, .y = m$mean,
+                        .tip = vapply(seq_len(nrow(m)), function(i) {
+                          tip_html(m$Group[i],
+                                   paste0("Day ", m$exp.phase_day[i],
+                                          if (phase) paste0(", ", m$Phase[i])),
+                                   paste0("Mean ", tip_num(m$mean[i]),
+                                          " \u00b1 ", tip_num(m$se[i]),
+                                          " SE (n = ", m$n[i], ")"))
+                        }, ""),
+                        stringsAsFactors = FALSE)
+    if (phase) hover$Phase <- m$Phase
+  }
+
+  p <- p +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = mean - se, ymax = mean + se),
                          alpha = 0.15, colour = NA) +
-    ggplot2::geom_line(linewidth = 0.7) +
+    ggplot2::geom_line(linewidth = 0.8) +
     ggplot2::geom_point(size = 1.4) +
     ggplot2::labs(x = "Experimental day", y = wrap_label(label),
                   colour = NULL, fill = NULL) +
@@ -312,10 +367,11 @@ app_plot_outcome_time <- function(table, outcome, factors, label,
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
 
-  if ("Phase" %in% names(m)) {
+  if (phase) {
     p <- p + ggplot2::facet_wrap(~ Phase)
   }
 
+  attr(p, "hover_data") <- hover
   p
 }
 
@@ -326,28 +382,56 @@ app_plot_outcome_animals <- function(table, outcome, factors, label,
   d <- outcome_plot_data(table, outcome, factors, day_range)
   if (!nrow(d)) return(NULL)
 
-  subject <- attr(table, "subject_var")
-  by <- c(subject, "Group", if ("Phase" %in% names(d)) "Phase")
-  a <- stats::aggregate(d$value, d[, by, drop = FALSE], mean)
+  subject <- attr(table, "subject_var") %||% "subject.id"
+  phase <- "Phase" %in% names(d)
+  keys <- unique(c(subject, "Group", if (phase) "Phase",
+                   intersect(c("Animal", "animal"), names(d))))
+  a <- stats::aggregate(d$value, d[, keys, drop = FALSE], mean)
   names(a)[ncol(a)] <- "value"
 
-  p <- ggplot2::ggplot(a, ggplot2::aes(x = Group, y = value,
-                                       colour = Group)) +
-    ggplot2::geom_boxplot(outlier.shape = NA, width = 0.55,
+  # Numeric x with a fixed spread per animal, so hovering finds
+  # the point that is drawn.
+  groups <- sort(unique(a$Group))
+  a$.g <- match(a$Group, groups)
+  a$.x <- as.numeric(a$.g)
+  cell <- paste(a$Group, if (phase) a$Phase)
+  for (idx in split(seq_len(nrow(a)), cell)) {
+    n <- length(idx)
+    if (n > 1) {
+      spread <- seq(-0.13, 0.13, length.out = n)
+      a$.x[idx] <- a$.g[idx] +
+        spread[rank(as.character(a[[subject]][idx]), ties.method = "first")]
+    }
+  }
+  a$.id <- animal_title(table, a, subject)
+  a$.tip <- vapply(seq_len(nrow(a)), function(i) {
+    tip_html(a$.id[i], a$Group[i], if (phase) a$Phase[i],
+             paste0(label, ": ", tip_num(a$value[i])))
+  }, "")
+
+  p <- ggplot2::ggplot(a, ggplot2::aes(y = value, colour = Group)) +
+    ggplot2::geom_boxplot(ggplot2::aes(x = .g, group = .g),
+                          outlier.shape = NA, width = 0.55,
                           colour = app_ink()$muted, fill = app_ink()$band) +
-    ggplot2::geom_jitter(width = 0.12, height = 0, size = 1.8,
-                         alpha = 0.8) +
+    ggplot2::geom_point(ggplot2::aes(x = .x), size = 1.9, alpha = 0.85) +
+    ggplot2::scale_x_continuous(breaks = seq_along(groups),
+                                labels = groups) +
     ggplot2::labs(x = NULL, y = wrap_label(label)) +
     ggplot2::guides(colour = "none") +
     app_theme(base_size = 12) +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 30,
                                                        hjust = 1),
-                   panel.grid.minor = ggplot2::element_blank())
+                   panel.grid.minor = ggplot2::element_blank(),
+                   panel.grid.major.x = ggplot2::element_blank())
 
-  if ("Phase" %in% names(a)) {
+  if (phase) {
     p <- p + ggplot2::facet_wrap(~ Phase)
   }
 
+  hover <- data.frame(.x = a$.x, .y = a$value, .tip = a$.tip,
+                      stringsAsFactors = FALSE)
+  if (phase) hover$Phase <- a$Phase
+  attr(p, "hover_data") <- hover
   p
 }
 
@@ -380,7 +464,7 @@ app_plot_emmeans <- function(comparison, label) {
 # Group mean +/- SE of each animal's average 24-hour profile.
 
 app_plot_daily_profile <- function(profile, factors, subject_var, label,
-                                   dark_start = 12) {
+                                   dark_start = 12, show_animals = FALSE) {
 
   d <- profile[stats::complete.cases(profile[, factors, drop = FALSE]), ,
                drop = FALSE]
@@ -397,11 +481,39 @@ app_plot_daily_profile <- function(profile, factors, subject_var, label,
                   mean = m$value[, "mean"], se = m$value[, "se"])
   m$se[is.na(m$se)] <- 0
 
-  ggplot2::ggplot(m, ggplot2::aes(x = ZT, y = mean, colour = Group,
-                                  fill = Group)) +
+  p <- ggplot2::ggplot(m, ggplot2::aes(x = ZT, y = mean, colour = Group,
+                                       fill = Group)) +
     ggplot2::annotate("rect", xmin = dark_start, xmax = 24,
                       ymin = -Inf, ymax = Inf, fill = app_ink()$band,
-                      alpha = 0.6) +
+                      alpha = 0.6)
+
+  if (show_animals && subject_var %in% names(d)) {
+    d$.x <- d$ZT + 0.5
+    d$.line <- as.character(d[[subject_var]])
+    d$.id <- animal_title(NULL, d, subject_var)
+    p <- p +
+      ggplot2::geom_line(data = d, inherit.aes = FALSE,
+                         ggplot2::aes(x = .x, y = value, colour = Group,
+                                      group = .line),
+                         alpha = 0.25, linewidth = 0.3)
+    hover <- data.frame(
+      .x = d$.x, .y = d$value,
+      .tip = vapply(seq_len(nrow(d)), function(i) {
+        tip_html(d$.id[i], d$Group[i],
+                 paste0("ZT ", d$ZT[i]),
+                 paste0(label, ": ", tip_num(d$value[i])))
+      }, ""), stringsAsFactors = FALSE)
+  } else {
+    hover <- data.frame(
+      .x = m$ZT, .y = m$mean,
+      .tip = vapply(seq_len(nrow(m)), function(i) {
+        tip_html(m$Group[i], paste0("ZT ", m$ZT[i] - 0.5),
+                 paste0("Mean ", tip_num(m$mean[i]), " \u00b1 ",
+                        tip_num(m$se[i]), " SE"))
+      }, ""), stringsAsFactors = FALSE)
+  }
+
+  p <- p +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = mean - se,
                                       ymax = mean + se),
                          alpha = 0.15, colour = NA) +
@@ -413,6 +525,9 @@ app_plot_daily_profile <- function(profile, factors, subject_var, label,
     app_theme(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
+
+  attr(p, "hover_data") <- hover
+  p
 }
 
 
@@ -520,7 +635,9 @@ app_plot_energy_balance <- function(check, table) {
     groups <- intersect("group", attr(table, "animal_vars"))
   }
   if (length(groups)) {
-    first <- table[!duplicated(table[[subject]]), c(subject, groups),
+    first <- table[!duplicated(table[[subject]]),
+                   unique(c(subject, groups,
+                            intersect("Animal", names(table)))),
                    drop = FALSE]
     a <- merge(a, first, by = subject, all.x = TRUE)
     a$Group <- outcome_group_label(a, groups)
@@ -528,7 +645,17 @@ app_plot_energy_balance <- function(check, table) {
     a$Group <- "All"
   }
 
-  ggplot2::ggplot(a, ggplot2::aes(x = EnergyBalance, y = MassChange)) +
+  a$.id <- animal_title(table, a, subject)
+  hover <- data.frame(
+    .x = a$EnergyBalance, .y = a$MassChange,
+    .tip = vapply(seq_len(nrow(a)), function(i) {
+      tip_html(a$.id[i], a$Group[i],
+               paste0("Energy balance: ", tip_num(a$EnergyBalance[i]),
+                      " kcal/day"),
+               paste0("Mass trend: ", tip_num(a$MassChange[i]), " g/day"))
+    }, ""), stringsAsFactors = FALSE)
+
+  p <- ggplot2::ggplot(a, ggplot2::aes(x = EnergyBalance, y = MassChange)) +
     ggplot2::geom_hline(yintercept = 0, colour = app_ink()$ref) +
     ggplot2::geom_vline(xintercept = 0, colour = app_ink()$ref) +
     ggplot2::geom_smooth(method = "lm", formula = y ~ x, colour = app_ink()$muted,
@@ -541,4 +668,7 @@ app_plot_energy_balance <- function(check, table) {
     app_theme(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
+
+  attr(p, "hover_data") <- hover
+  p
 }

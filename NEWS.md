@@ -5,6 +5,17 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Hover to identify animals
+
+- Point at a dot in a per-animal plot (Outcomes, Rhythms, EE components,
+  energy balance) to see the animal's ID, cage label (e.g. `3414 (1_1)`),
+  group and value. Over-time plots and the 24-hour profile show group means
+  on hover, and a **Show each animal** switch draws each animal's line,
+  so outliers can be found the same way. The import alignment plot can be
+  coloured by animal. Built on Shiny's hover events: no new packages.
+- The cage/animal label (`Animal`) is carried into the phase, daily, rhythm
+  and EE component tables.
+
 ## Mediation, time windows, within/between animals, dark interface
 
 - **Mediation.** New `mt_mediation()` splits a treatment's effect on an

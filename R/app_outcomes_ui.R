@@ -67,14 +67,21 @@ app_outcomes_ui <- function() {
       bslib::layout_columns(
         col_widths = c(7, 5),
         bslib::card(
-          bslib::card_header("Over time"),
-          shiny::plotOutput("oc_time_plot", height = "340px")
+          bslib::card_header(
+            class = "d-flex justify-content-between align-items-center",
+            "Over time",
+            shiny::div(class = "small",
+                       shiny::checkboxInput("oc_show_animals",
+                                            "Show each animal", FALSE))
+          ),
+          hover_plot_output("oc_time_plot", "340px")
         ),
         bslib::card(
           bslib::card_header("Per animal"),
-          shiny::plotOutput("oc_animal_plot", height = "340px"),
+          hover_plot_output("oc_animal_plot", "340px"),
           shiny::helpText("Each point is one animal's mean over the",
-                          "selected days.")
+                          "selected days. Point at a dot to see which",
+                          "animal it is.")
         )
       ),
       shiny::uiOutput("oc_results"),

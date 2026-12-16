@@ -464,12 +464,13 @@ app_import_server <- function(input, output, session) {
     numeric_cols <- names(d)[vapply(d, is.numeric, logical(1))]
     numeric_cols <- setdiff(numeric_cols, c("exp.min", "exp.hour",
                                             "exp.day"))
+    animal_cols <- intersect(c("subject.id", "Animal"), names(d))
+    other_cols <- intersect(c("group", "injury", "housing_temp", "sex"),
+                            names(d))
     by_cols <- c("Run" = "run_id",
-                 stats::setNames(
-                   intersect(c("group", "injury", "housing_temp",
-                               "sex"), names(d)),
-                   intersect(c("group", "injury", "housing_temp",
-                               "sex"), names(d))))
+                 stats::setNames(animal_cols,
+                                 paste0("Animal (", animal_cols, ")")),
+                 stats::setNames(other_cols, other_cols))
 
     shiny::tagList(
       shiny::div(
@@ -504,9 +505,11 @@ app_import_server <- function(input, output, session) {
           shiny::selectInput("tl_by", "Colour by", choices = by_cols),
           shiny::div()
         ),
-        shiny::plotOutput("timeline", height = "330px"),
+        hover_plot_output("timeline", "330px"),
         shiny::helpText("Mean per hour. Grey bands are dark phase.",
-                        "If runs are aligned, their daily rhythms line up.")
+                        "If runs are aligned, their daily rhythms line up.",
+                        "Colour by the animal column and point at a line",
+                        "to find an animal.")
       ),
       bslib::card(
         bslib::card_header("Runs"),
@@ -567,13 +570,14 @@ app_import_server <- function(input, output, session) {
     )
   })
 
-  output$timeline <- shiny::renderPlot({
+  timeline_plot <- shiny::reactive({
     imp <- imported()
     shiny::req(imp, input$tl_var, input$tl_by)
     app_plot_timeline(imp$data, input$tl_var, input$tl_by,
                       lights_on = input$lights_on,
                       lights_off = input$lights_off)
-  }, res = 96)
+  })
+  register_hover_plot(input, output, "timeline", timeline_plot)
 
   output$run_summary <- shiny::renderTable({
     shiny::req(imported())

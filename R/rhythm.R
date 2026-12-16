@@ -244,8 +244,10 @@ mt_rhythm_table <- function(
   animal_covariates <- animal_level_numeric(data, subject_var,
                                             skip = column)
   first <- !duplicated(as.character(data[[subject_var]]))
-  lookup <- data[first, c(subject_var, intersect("run_id", names(data)),
-                          animal_vars, animal_covariates), drop = FALSE]
+  lookup <- data[first, unique(c(subject_var,
+                                 intersect(c("run_id", "Animal", "animal"),
+                                           names(data)),
+                                 animal_vars, animal_covariates)), drop = FALSE]
   lookup[[subject_var]] <- as.character(lookup[[subject_var]])
   out <- merge(out, lookup, by = subject_var, all.x = TRUE, sort = FALSE)
 
@@ -378,8 +380,10 @@ mt_rhythm_stability <- function(
   animal_covariates <- animal_level_numeric(
     data, subject_var, skip = c(column, ".zt_bin", ".time", ".y"))
   first <- !duplicated(as.character(data[[subject_var]]))
-  lookup <- data[first, c(subject_var, intersect("run_id", names(data)),
-                          animal_vars, animal_covariates), drop = FALSE]
+  lookup <- data[first, unique(c(subject_var,
+                                 intersect(c("run_id", "Animal", "animal"),
+                                           names(data)),
+                                 animal_vars, animal_covariates)), drop = FALSE]
   lookup[[subject_var]] <- as.character(lookup[[subject_var]])
   out <- merge(out, lookup, by = subject_var, all.x = TRUE, sort = FALSE)
 
@@ -453,7 +457,10 @@ mt_daily_profile <- function(
 
   animal_vars <- animal_level_vars(data, subject_var, skip = column)
   first <- !duplicated(as.character(data[[subject_var]]))
-  lookup <- data[first, c(subject_var, animal_vars), drop = FALSE]
+  lookup <- data[first, unique(c(subject_var,
+                                 intersect(c("Animal", "animal"),
+                                           names(data)),
+                                 animal_vars)), drop = FALSE]
   lookup[[subject_var]] <- as.character(lookup[[subject_var]])
 
   out <- merge(agg, lookup, by = subject_var, all.x = TRUE)

@@ -52,15 +52,21 @@ app_rhythm_ui <- function() {
       bslib::layout_columns(
         col_widths = c(6, 6),
         bslib::card(
-          bslib::card_header("Average 24-hour profile"),
-          shiny::plotOutput("rh_profile_plot", height = "320px"),
+          bslib::card_header(
+            class = "d-flex justify-content-between align-items-center",
+            "Average 24-hour profile",
+            shiny::div(class = "small",
+                       shiny::checkboxInput("rh_show_animals",
+                                            "Show each animal", FALSE))
+          ),
+          hover_plot_output("rh_profile_plot", "320px"),
           shiny::helpText("Mean per hour after lights-on over the",
                           "selected days; grey = dark phase.")
         ),
         bslib::card(
           bslib::card_header(shiny::textOutput("rh_metric_title",
                                                inline = TRUE)),
-          shiny::plotOutput("rh_metric_plot", height = "320px")
+          hover_plot_output("rh_metric_plot", "320px")
         )
       ),
       shiny::uiOutput("rh_results"),

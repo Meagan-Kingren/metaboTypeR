@@ -162,21 +162,24 @@ app_outcomes_server <- function(input, output, session, current_data) {
   # Descriptive plots
   # ----------------------------------------------------------
 
-  output$oc_time_plot <- shiny::renderPlot({
+  oc_time_plot <- shiny::reactive({
     shiny::req(input$oc_outcome %in% names(active_table()),
                length(input$oc_factors) > 0)
     app_plot_outcome_time(active_table(), input$oc_outcome,
                           input$oc_factors, outcome_info()$label,
-                          input$oc_days)
-  }, res = 96)
+                          input$oc_days,
+                          show_animals = isTRUE(input$oc_show_animals))
+  })
+  register_hover_plot(input, output, "oc_time_plot", oc_time_plot)
 
-  output$oc_animal_plot <- shiny::renderPlot({
+  oc_animal_plot <- shiny::reactive({
     shiny::req(input$oc_outcome %in% names(active_table()),
                length(input$oc_factors) > 0)
     app_plot_outcome_animals(active_table(), input$oc_outcome,
                              input$oc_factors, outcome_info()$label,
                              input$oc_days)
-  }, res = 96)
+  })
+  register_hover_plot(input, output, "oc_animal_plot", oc_animal_plot)
 
   # ----------------------------------------------------------
   # Group comparison

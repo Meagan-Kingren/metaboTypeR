@@ -320,8 +320,9 @@ app_bs_theme <- function() {
 
 
 app_css <- function() {
-  if (app_mode() != "dark") return("")
+  if (app_mode() != "dark") return(app_hover_css())
   paste(
+    app_hover_css(),
     # light alerts and backgrounds would glare on a dark page
     ".alert-light { background-color: #1b2027; color: #d6dbe1;",
     "  border-color: #2b313a !important; }",

@@ -316,6 +316,13 @@ mt_phase_table <- function(
     out[[col]] <- data[[col]][first]
   }
 
+  # A cage/animal label besides the subject ID (e.g. Animal "1_1"
+  # for subject.id 3414), kept for tooltips and exports.
+  for (col in setdiff(intersect(c("Animal", "animal"), names(data)),
+                      c(subject_var, animal_vars))) {
+    out[[col]] <- as.character(data[[col]][first])
+  }
+
   # Numeric animal-level covariates (lean mass, fat mass, ...).
   animal_covariates <- animal_level_numeric(
     data, subject_var,
@@ -440,7 +447,8 @@ mt_daily_table <- function(phase_table) {
 
   animal_covariates <- attr(phase_table, "animal_covariates")
 
-  keep <- c(subject_var, intersect("run_id", names(p)), "exp.phase_day",
+  keep <- c(subject_var, intersect(c("run_id", "Animal", "animal"),
+                                   names(p)), "exp.phase_day",
             animal_vars, animal_covariates)
   out <- p[first, keep, drop = FALSE]
 
