@@ -131,6 +131,7 @@ app_server <- function(input, output, session) {
   })
 
   app_outcomes_server(input, output, session, current_data)
+  app_rhythm_server(input, output, session, current_data)
 
   output$n_rows <- shiny::renderText({
     format(nrow(current_data()), big.mark = ",")
@@ -278,7 +279,7 @@ app_server <- function(input, output, session) {
     if (is.null(r)) {
       return(shiny::div(
         class = "alert alert-info mt-3",
-        "Set up the model on the 4. Drivers tab and press Run attribution."
+        "Set up the model on the Drivers tab and press Run attribution."
       ))
     }
 

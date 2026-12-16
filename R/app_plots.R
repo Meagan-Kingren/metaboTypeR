@@ -8,7 +8,8 @@
 utils::globalVariables(
   c("Step", "R2", "Gain", "Label", "Variable", "Percent",
     "Shapley_R2", "Fill", "hour", "value", "xmin", "xmax",
-    "exp.phase_day", "Group", "se", "Mean", "lower.CL", "upper.CL")
+    "exp.phase_day", "Group", "se", "Mean", "lower.CL", "upper.CL",
+    "ZT")
 )
 
 app_colors <- c(
@@ -266,4 +267,43 @@ app_plot_emmeans <- function(comparison, label) {
   }
 
   p
+}
+
+
+# Group mean +/- SE of each animal's average 24-hour profile.
+
+app_plot_daily_profile <- function(profile, factors, subject_var, label,
+                                   dark_start = 12) {
+
+  d <- profile[stats::complete.cases(profile[, factors, drop = FALSE]), ,
+               drop = FALSE]
+  if (!nrow(d)) return(NULL)
+
+  d$Group <- outcome_group_label(d, factors)
+
+  m <- stats::aggregate(
+    value ~ Group + ZT, data = d,
+    FUN = function(x) c(mean = mean(x),
+                        se = stats::sd(x) / sqrt(length(x)))
+  )
+  m <- data.frame(Group = m$Group, ZT = m$ZT + 0.5,
+                  mean = m$value[, "mean"], se = m$value[, "se"])
+  m$se[is.na(m$se)] <- 0
+
+  ggplot2::ggplot(m, ggplot2::aes(x = ZT, y = mean, colour = Group,
+                                  fill = Group)) +
+    ggplot2::annotate("rect", xmin = dark_start, xmax = 24,
+                      ymin = -Inf, ymax = Inf, fill = "grey85",
+                      alpha = 0.6) +
+    ggplot2::geom_ribbon(ggplot2::aes(ymin = mean - se,
+                                      ymax = mean + se),
+                         alpha = 0.15, colour = NA) +
+    ggplot2::geom_line(linewidth = 0.7) +
+    ggplot2::scale_x_continuous(breaks = seq(0, 24, 6),
+                                limits = c(0, 24)) +
+    ggplot2::labs(x = "Hours after lights-on (ZT)",
+                  y = wrap_label(label), colour = NULL, fill = NULL) +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(legend.position = "bottom",
+                   panel.grid.minor = ggplot2::element_blank())
 }

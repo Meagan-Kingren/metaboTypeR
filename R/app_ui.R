@@ -89,12 +89,14 @@ app_ui <- function() {
 
     app_outcomes_ui(),
 
+    app_rhythm_ui(),
+
     # ----------------------------------------------------------
     # 4. Drivers (attribution setup)
     # ----------------------------------------------------------
 
     bslib::nav_panel(
-      "4. Drivers",
+      "Drivers",
       value = "model",
       bslib::layout_columns(
         col_widths = c(7, 5),
@@ -184,7 +186,7 @@ app_ui <- function() {
     # ----------------------------------------------------------
 
     bslib::nav_panel(
-      "5. Driver results",
+      "Driver results",
       value = "results",
       shiny::uiOutput("results_body")
     ),

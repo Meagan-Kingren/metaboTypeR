@@ -43,10 +43,10 @@ summarize_rhythm_metrics <- function(
         ) /
         sqrt(n),
 
+      # Clock hours wrap at 24: average them on the circle.
       Mean_Peak_Hour =
-        mean(
-          Peak_Hour,
-          na.rm = TRUE
+        circular_mean_hours(
+          Peak_Hour
         ),
 
       Mean_Dark_Light_Ratio =

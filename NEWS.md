@@ -5,6 +5,26 @@ output: html_document
 
 # metaboTypeR (development version)
 
+## Rhythms
+
+- New **Rhythms** tab for hourly energy expenditure, RER, VH2O, food and water
+  intake, and movement: average 24-hour profile by group (hours after
+  lights-on), a rhythm metric over days or per animal, and group comparisons.
+- New `mt_rhythm_table()`: per animal and day (lights-on to lights-on), a
+  24-hour cosinor fit gives MESOR, amplitude, relative amplitude, acrophase
+  (hours after lights-on, unwrapped around the overall mean so peaks either
+  side of midnight average correctly) and fit R2, plus the dark/light ratio
+  and the share of the day's total in the dark phase.
+- New `mt_rhythm_stability()`: interdaily stability and intradaily
+  variability per animal over the selected days.
+- New `mt_daily_profile()`, `mt_rhythm_variables()`, `mt_rhythm_metrics()`.
+- `mt_compare_outcome()` fits a linear model with type III tests when there
+  is one value per animal, and leaves out day when it does not vary.
+- Fix: `summarize_rhythm_metrics()` averaged peak hours arithmetically, so
+  peaks at 23:00 and 01:00 averaged to 12:00; it now uses a circular mean.
+- Analysis tabs are no longer numbered: 1. Import & align, 2. Data, Outcomes,
+  Rhythms, Drivers, Driver results.
+
 ## Outcomes
 
 - New **Outcomes** tab: energy expenditure (TEE, mean EE, REE, basal EE, AEE),

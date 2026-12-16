@@ -297,21 +297,10 @@ mt_phase_table <- function(
   out$Hours <- as.numeric(tabulate(group))
 
   # Animal-level columns: one value per animal.
-  skip <- c(subject_var, "run_id", "exp.phase_day", "Cycle", "Phase",
-            "file_start", "source_file", "start_time", "DateTime",
-            unlist(strsplit(catalog$columns, "[-|*]")))
-  subjects <- data[[subject_var]]
-  n_subjects <- length(unique(subjects))
-
-  animal_vars <- names(data)[vapply(names(data), function(col) {
-    if (col %in% skip) return(FALSE)
-    x <- data[[col]]
-    if (!(is.character(x) || is.factor(x) || is.logical(x))) {
-      return(FALSE)
-    }
-    nrow(unique(data.frame(subjects, x))) == n_subjects &&
-      length(unique(x)) > 1L && length(unique(x)) < n_subjects
-  }, logical(1))]
+  animal_vars <- animal_level_vars(
+    data, subject_var,
+    skip = unlist(strsplit(catalog$columns, "[-|*]"))
+  )
 
   for (col in animal_vars) {
     out[[col]] <- data[[col]][first]
@@ -547,6 +536,11 @@ mt_compare_outcome <- function(
 
   terms <- paste(c(factors, if (by_phase) "Phase"), collapse = " * ")
 
+  # A single day (or one value per animal) leaves nothing to model.
+  if (length(unique(d$exp.phase_day)) < 2L) {
+    day <- "none"
+  }
+
   if (day == "linear") {
     d$.day <- d$exp.phase_day - mean(d$exp.phase_day)
     terms <- paste(terms, "+ .day")
@@ -563,14 +557,25 @@ mt_compare_outcome <- function(
     terms <- paste(terms, "+ .mass")
   }
 
-  formula <- stats::as.formula(paste(".y ~", terms, "+ (1 | .subject)"))
+  # One row per animal (e.g. per-animal rhythm stability): an
+  # ordinary linear model; otherwise a random intercept per animal.
+  repeated <- any(duplicated(d$.subject))
+
+  formula <- stats::as.formula(paste(
+    ".y ~", terms, if (repeated) "+ (1 | .subject)" else ""
+  ))
 
   old <- options(contrasts = c("contr.sum", "contr.poly"))
   on.exit(options(old), add = TRUE)
 
-  model <- suppressMessages(lmerTest::lmer(formula, data = d))
+  if (repeated) {
+    model <- suppressMessages(lmerTest::lmer(formula, data = d))
+    anova_table <- as.data.frame(stats::anova(model, type = 3))
+  } else {
+    model <- stats::lm(formula, data = d)
+    anova_table <- type3_anova_lm(model)
+  }
 
-  anova_table <- as.data.frame(stats::anova(model, type = 3))
   anova_table <- data.frame(
     Effect = rownames(anova_table),
     anova_table,
@@ -585,7 +590,11 @@ mt_compare_outcome <- function(
     if (by_phase) "| Phase" else ""
   ))
 
-  emm <- emmeans::emmeans(model, spec, lmer.df = "satterthwaite")
+  emm <- if (repeated) {
+    emmeans::emmeans(model, spec, lmer.df = "satterthwaite")
+  } else {
+    emmeans::emmeans(model, spec)
+  }
 
   emm_table <- as.data.frame(summary(emm))
   names(emm_table)[names(emm_table) == "emmean"] <- "Mean"
@@ -596,7 +605,8 @@ mt_compare_outcome <- function(
   ))
 
   slope <- if (!is.null(body_mass)) {
-    lme4::fixef(model)[[".mass"]]
+    if (repeated) lme4::fixef(model)[[".mass"]] else
+      stats::coef(model)[[".mass"]]
   } else NA_real_
 
   structure(
@@ -614,7 +624,8 @@ mt_compare_outcome <- function(
       day = day,
       n_subjects = nlevels(d$.subject),
       n_obs = nrow(d),
-      singular = lme4::isSingular(model),
+      singular = if (repeated) lme4::isSingular(model) else FALSE,
+      mixed = repeated,
       data = d
     ),
     class = "metabo_outcome_comparison"
@@ -704,4 +715,60 @@ body_mass_notes <- function(phase_table) {
     paste0(bad, " (", signif(med, 3), "x)", collapse = ", "),
     ". Body mass adjustments use the hourly QC'd body mass."
   )
+}
+
+
+# Columns with one value per animal (group, sex, treatment...),
+# used as grouping factors. Technical columns are skipped.
+
+animal_level_vars <- function(data, subject_var, skip = character()) {
+
+  skip <- c(subject_var, "run_id", "exp.phase_day", "Cycle", "Phase",
+            "file_start", "source_file", "start_time", "DateTime",
+            "LightDark", skip)
+  subjects <- data[[subject_var]]
+  n_subjects <- length(unique(subjects))
+
+  names(data)[vapply(names(data), function(col) {
+    if (col %in% skip) return(FALSE)
+    x <- data[[col]]
+    if (!(is.character(x) || is.factor(x) || is.logical(x))) {
+      return(FALSE)
+    }
+    nrow(unique(data.frame(subjects, x))) == n_subjects &&
+      length(unique(x)) > 1L && length(unique(x)) < n_subjects
+  }, logical(1))]
+}
+
+
+# Type III F tests for a linear model fitted with sum-to-zero
+# contrasts: each term is tested by dropping its columns from the
+# model matrix. Columns match anova(lmerModLmerTest, type = 3).
+
+type3_anova_lm <- function(model) {
+
+  X <- stats::model.matrix(model)
+  y <- stats::model.response(stats::model.frame(model))
+  assign <- attr(X, "assign")
+  labels <- attr(stats::terms(model), "term.labels")
+
+  rss_full <- sum(stats::residuals(model)^2)
+  df_res <- stats::df.residual(model)
+
+  rows <- lapply(seq_along(labels), function(i) {
+    keep <- assign != i
+    reduced <- stats::lm.fit(X[, keep, drop = FALSE], y)
+    rss <- sum(reduced$residuals^2)
+    df_num <- sum(assign == i)
+    ss <- rss - rss_full
+    f <- (ss / df_num) / (rss_full / df_res)
+    data.frame(`Sum Sq` = ss, `Mean Sq` = ss / df_num, NumDF = df_num,
+               DenDF = df_res, `F value` = f,
+               `Pr(>F)` = stats::pf(f, df_num, df_res, lower.tail = FALSE),
+               check.names = FALSE)
+  })
+
+  out <- do.call(rbind, rows)
+  rownames(out) <- labels
+  out
 }

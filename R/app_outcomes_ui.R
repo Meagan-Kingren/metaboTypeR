@@ -10,7 +10,7 @@
 app_outcomes_ui <- function() {
 
   bslib::nav_panel(
-    "3. Outcomes",
+    "Outcomes",
     value = "outcomes",
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(
