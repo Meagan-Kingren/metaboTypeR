@@ -182,6 +182,7 @@ app_mediation_ui <- function() {
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(
         width = 340,
+        guide_link("mediation"),
         shiny::selectInput("med_outcome", "Outcome", choices = NULL),
         shiny::selectInput(
           "med_phase", "Phase",

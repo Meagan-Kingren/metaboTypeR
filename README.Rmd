@@ -171,6 +171,17 @@ Activity
 
 ---
 
+## Documentation
+
+- **In the app:** the **Guide** tab, and a *How to use this tab* link on
+  each tab that opens it at the right section.
+- **Worked example in R:** `vignette("getting-started", package = "metaboTypeR")`
+  runs every analysis on the simulated example (`mt_demo_import()`).
+- **Function help:** `?mt_import_runs`, `?mt_compare_outcome`,
+  `?mt_run_driver_workflow`, `?mt_mediation`, ...
+- **User guide** (shareable document): file formats, each tab's settings,
+  how to read the results, troubleshooting.
+
 ## Interactive App
 
 To attribute a phenotype to its drivers without writing code, launch the app:

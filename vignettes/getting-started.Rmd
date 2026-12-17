@@ -1,0 +1,168 @@
+---
+title: "Getting started: from Promethion files to drivers"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started: from Promethion files to drivers}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
+                      warning = FALSE, fig.width = 7, fig.height = 4)
+```
+
+This vignette runs a complete analysis in R on a simulated experiment:
+four Promethion runs, 24 mice, sham vs burn injury at room temperature (RT)
+and thermoneutrality (TN), with DEXA lean mass and one diet. Each step is
+the function behind one tab of the app, so anything done in the app can be
+reproduced in a script. The values are simulated; they do not come from
+real animals.
+
+To use the app instead, run `launch_metaboTypeR()`.
+
+```{r}
+library(metaboTypeR)
+```
+
+## 1. Import and align
+
+`mt_demo_files()` writes the example in the formats the app accepts: one
+hourly macro output file per run, a start-time table, a metadata sheet and a
+DEXA export with "Pre" and "Post" columns.
+
+```{r}
+files <- mt_demo_files(tempfile("demo"))
+basename(files)
+```
+
+`mt_import_runs()` aligns each run to its start time (hour 0), keeps a time
+window, joins metadata, body composition and diet, and runs QC.
+`mt_demo_import()` makes this call on the example files:
+
+```{r}
+macro <- lapply(files[paste0("run", 1:4)], metaboTypeR:::app_read_macro)
+names(macro) <- basename(files[paste0("run", 1:4)])
+starts <- read.csv(files[["start_times"]])
+
+imp <- mt_import_runs(
+  macro,
+  runs = data.frame(file = starts$file, run_id = starts$run_id,
+                    datetime_col = "DateTime",
+                    start_time = starts$start_time),
+  window_hours = c(0, 240),
+  metadata = read.csv(files[["metadata"]]),
+  config = metabo_config(lights_on = 7, lights_off = 19),
+  body_composition = mt_read_body_composition(files[["dexa"]]),
+  body_composition_id = "Animal #",
+  diet_kcal_per_g = 3.8
+)
+imp$notes
+d <- imp$data
+```
+
+`mt_read_body_composition()` reads exports with two header rows (a measure
+spanning "Pre" and "Post" columns) and picks lean and fat mass in grams at
+the baseline scan.
+
+## 2. Outcomes
+
+Phase and daily tables hold one row per animal and light/dark phase, or per
+animal and day, for every outcome the data supports:
+
+```{r}
+phase <- mt_phase_table(d, lights_on = 7, lights_off = 19)
+daily <- mt_daily_table(phase)
+head(attr(daily, "catalog")[, c("key", "label", "unit")], 8)
+```
+
+`mt_compare_outcome()` fits a mixed model (animal as a random effect, run as
+a random effect with 3 or more runs) with ANCOVA on lean mass:
+
+```{r}
+tee <- mt_compare_outcome(daily, "TEE_hourly",
+                          factors = c("injury", "housing_temp"),
+                          covariates = "LeanMass_g")
+tee$anova[, c("Effect", "NumDF", "DenDF", "F value", "Pr(>F)")]
+tee$notes
+```
+
+`mt_compare_windows()` asks whether group differences change between early
+and late windows:
+
+```{r}
+win <- mt_compare_windows(daily, "TEE_hourly", c("injury", "housing_temp"),
+                          windows = list(Acute = c(1, 3), Chronic = c(6, 10)),
+                          covariates = "LeanMass_g")
+win$effects[, c("Factor", "Window", "Comparison", "Estimate", "p")]
+```
+
+## 3. Rhythms and trajectories
+
+```{r}
+rhythm <- mt_rhythm_table(d, "EE", lights_on = 7, lights_off = 19)
+amp <- mt_compare_outcome(rhythm, "Amplitude", c("injury", "housing_temp"))
+amp$anova[, c("Effect", "Pr(>F)")]
+
+traj <- mt_compare_trajectory(daily, "TEE_hourly", c("injury", "housing_temp"))
+traj$anova[, c("Effect", "Pr(>F)")]
+```
+
+## 4. Energy expenditure components
+
+`mt_ee_decomposition()` regresses each animal's hourly EE on activity and
+recent food intake: the intercept is resting EE, the slopes are the costs of
+moving and eating.
+
+```{r}
+ee <- mt_ee_decomposition(d, unit = "animal", lights_on = 7, lights_off = 19)
+summary(ee[, c("Resting_EE", "Activity_EE_pct", "TEF_pct")])
+mt_compare_outcome(ee, "Resting_EE",
+                   c("injury", "housing_temp"))$anova[, c("Effect", "Pr(>F)")]
+```
+
+## 5. Mediation
+
+How much of burn's effect on daily EE runs through food intake or activity?
+
+```{r}
+med <- mt_mediation(daily, "TEE_hourly", "injury",
+                    mediators = c("Food", "PedMeters_hourly"),
+                    factors = "housing_temp", covariates = "LeanMass_g",
+                    B = 200)
+med$effects[, c("Path", "Estimate", "lower", "upper", "Proportion")]
+```
+
+## 6. Drivers
+
+`mt_run_driver_workflow()` shares the variance explained in hourly EE among
+experimental drivers (adjusted for sex and day) and then among physiological
+mechanisms (adjusted for the drivers too). Shares say how much variation a
+variable accounts for; `$effects` says how large each driver's effect is.
+
+```{r}
+drivers <- mt_run_driver_workflow(d, list(
+  outcome = "kcal_hr_M", subject_var = "subject.id", group_var = "group",
+  day_var = "exp.day", time_var = "exp.hour",
+  adjustment = c("sex", "exp.day"),
+  drivers = c("injury", "housing_temp"),
+  mechanisms = c("Food_event", "PedMeters_event")
+))
+parts <- metaboTypeR:::app_partitions(drivers)
+parts[, c("Analysis", "Label", "Shapley_R2", "Percent", "Remaining_pct")]
+drivers$effects[, c("Variable", "Comparison", "Estimate", "Per_day", "p")]
+```
+
+Options in the same `spec` list: `interactions` (e.g.
+`"injury:housing_temp"`), `run_var` (run as a random effect), `split_by`
+(analyse within each level of a factor), `windows`, `within_between` and
+`bootstrap`. See `?mt_run_driver_workflow`.
+
+## Your own data
+
+Replace the example files with your own: a named list of macro output data
+frames (one per run), a runs table with `file`, `run_id`, `datetime_col` and
+`start_time`, and optionally `metadata`, `body_composition`,
+`diet_kcal_per_g` (one value, or a named value per group with `diet_by`) and
+a `circadian` summary. The app's Guide tab and the user guide describe each
+file and setting.

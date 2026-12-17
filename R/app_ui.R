@@ -16,7 +16,7 @@ app_ui <- function() {
     fillable = FALSE,
     header = shiny::tagList(
       shiny::tags$head(shiny::tags$style(shiny::HTML(
-        paste(app_css(), app_beta_css(), sep = "\n")))),
+        paste(app_css(), app_beta_css(), app_guide_css(), sep = "\n")))),
       app_beta_banner()
     ),
 
@@ -32,6 +32,7 @@ app_ui <- function() {
       bslib::layout_sidebar(
         sidebar = bslib::sidebar(
           width = 320,
+          guide_link("import"),
           shiny::radioButtons(
             "source", "Data source",
             choices = c("Simulated demo data" = "demo",
@@ -108,6 +109,7 @@ app_ui <- function() {
         col_widths = c(7, 5),
         bslib::card(
           bslib::card_header("What do you want to explain?"),
+          guide_link("drivers"),
           shiny::selectInput("outcome", "Phenotype (outcome)",
                              choices = NULL),
           shiny::selectizeInput(
@@ -281,6 +283,8 @@ app_ui <- function() {
     app_mediation_ui(),
 
     bslib::nav_spacer(),
+
+    app_guide_ui(),
 
     app_about_ui(),
     bslib::nav_item(

@@ -15,6 +15,7 @@ app_trajectory_ui <- function() {
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(
         width = 340,
+        guide_link("trajectories"),
         shiny::radioButtons(
           "tr_source", "Follow",
           choices = c("An outcome" = "outcome",

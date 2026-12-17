@@ -5,6 +5,15 @@ output: html_document
 
 # metaboTypeR 0.3.0 (beta)
 
+## Documentation
+
+- **Guide tab** in the app (from `inst/guide/guide.md`), with a *How to use
+  this tab* link on every tab that opens it at the right section.
+- New vignette, `vignette("getting-started")`: a complete analysis of the
+  simulated example, from import to drivers and mediation.
+- A shareable user guide (file formats, every tab's settings, reading the
+  results, troubleshooting) and a Documentation section in the README.
+
 ## Beta testing
 
 - **Example data.** `mt_demo_files()` writes a simulated experiment in the

@@ -15,6 +15,7 @@ app_rhythm_ui <- function() {
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(
         width = 330,
+        guide_link("rhythms"),
         shiny::selectInput("rh_variable", "Variable", choices = NULL),
         shiny::selectInput("rh_metric", "Rhythm metric", choices = NULL),
         shiny::uiOutput("rh_description"),

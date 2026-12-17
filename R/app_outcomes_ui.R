@@ -15,6 +15,7 @@ app_outcomes_ui <- function() {
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(
         width = 330,
+        guide_link("outcomes"),
         shiny::selectInput("oc_domain", "Measure", choices = NULL),
         shiny::selectInput("oc_outcome", "Outcome", choices = NULL),
         shiny::uiOutput("oc_description"),

@@ -15,6 +15,7 @@ app_import_ui <- function() {
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(
         width = 340,
+        guide_link("import"),
         app_demo_ui(),
         shiny::fileInput(
           "macro_files", "Macro output files (one per run)",

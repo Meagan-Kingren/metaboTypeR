@@ -84,3 +84,21 @@ testthat::test_that("beta and hosted settings", {
   testthat::expect_equal(metaboTypeR:::app_max_bootstrap("drivers"), Inf)
   testthat::expect_null(metaboTypeR:::app_beta_banner())
 })
+
+
+testthat::test_that("the guide renders with a section for each tab", {
+
+  html <- metaboTypeR:::guide_html()
+  for (id in c("getting-started", "files", "import", "outcomes", "rhythms",
+               "trajectories", "ee", "drivers", "mediation", "package",
+               "troubleshooting")) {
+    testthat::expect_match(html, paste0("id=\"guide-", id, "\""))
+  }
+  testthat::expect_match(html, "<table>")
+  testthat::expect_false(grepl("\\{#", html))
+
+  ui <- as.character(metaboTypeR:::app_ui())
+  testthat::expect_match(ui, "data-value=\"guide\"")
+  testthat::expect_gte(lengths(regmatches(ui, gregexpr("How to use this tab",
+                                                       ui))), 8)
+})

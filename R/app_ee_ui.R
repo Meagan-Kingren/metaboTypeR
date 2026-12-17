@@ -26,6 +26,7 @@ app_ee_ui <- function() {
         bslib::layout_sidebar(
           sidebar = bslib::sidebar(
             width = 330,
+            guide_link("ee"),
             shiny::selectInput("ee_metric", "Component", choices = NULL),
             shiny::uiOutput("ee_description"),
             shiny::selectizeInput("ee_factors", "Compare groups by",
