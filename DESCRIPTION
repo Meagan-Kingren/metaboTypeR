@@ -1,6 +1,8 @@
 Package: metaboTypeR
 Title: Analysis Framework for Indirect Calorimetry Data
 Version: 0.3.0
+URL: https://github.com/Meagan-Kingren/metaboTypeR
+BugReports: https://github.com/Meagan-Kingren/metaboTypeR/issues
 Authors@R:
     person(
       given = "Meagan",
