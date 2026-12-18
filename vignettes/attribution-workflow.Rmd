@@ -1,0 +1,361 @@
+---
+title: "Attribution workflow in R"
+author: "Meagan S. Kingren"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Attribution workflow in R}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+This vignette collects the R examples for the attribution functions
+(model comparison, phenotype explanation, driver and mechanistic
+attribution, and attribution stability). For the app and the
+`mt_*()` workflow, see `vignette("getting-started")`.
+
+## Included Example Dataset
+
+The package includes an example calorimetry dataset:
+
+```r
+data(sham_example)
+
+dim(sham_example)
+
+names(sham_example)
+```
+
+The dataset contains longitudinal metabolic measurements collected from sham-operated mice housed at either room temperature (RT) or thermoneutrality (TN).
+
+---
+
+## Example Workflow
+
+### Identify Missing Values
+
+```r
+check_model_inputs(
+
+  sham_example,
+
+  c(
+    "BodyMass_Mnz_QC",
+    "PedMeters_QC",
+    "FoodInA_QC"
+  )
+
+)
+```
+
+---
+
+### Compare Candidate Biological Explanations
+
+```r
+mods <- compare_models(
+
+  data = sham_example,
+
+  outcome = "kcal_hr_M",
+
+  baseline = c(
+    "sex",
+    "housing_temp",
+    "exp.day"
+  ),
+
+  candidate_covariates = c(
+    "BodyMass_Mnz_QC",
+    "PedMeters_QC",
+    "FoodInA_QC"
+  )
+
+)
+```
+
+Summarize model support:
+
+```r
+summarize_models(mods)
+```
+
+---
+
+### Explain a Phenotype
+
+```r
+results <- explain_outcome(
+
+  data = sham_example,
+
+  outcome = "kcal_hr_M",
+
+  treatment = "housing_temp",
+
+  baseline = c(
+    "sex",
+    "housing_temp",
+    "exp.day"
+  ),
+
+  candidate_covariates = c(
+    "BodyMass_Mnz_QC",
+    "PedMeters_QC",
+    "FoodInA_QC"
+  )
+
+)
+
+results
+```
+
+Example output:
+
+```text
+Best Model:
+full
+
+Covariate Ranking:
+Food intake
+Body mass
+Activity
+```
+
+---
+
+
+## Core Functions
+
+### Data Processing
+
+```r
+import_promethion()
+
+assign_circadian()
+
+align_experiment()
+
+merge_circadian()
+```
+
+### Quality Control
+
+```r
+run_qc()
+
+qc_bodymass()
+
+qc_food()
+
+qc_water()
+
+qc_activity()
+
+qc_rer()
+```
+
+### Modeling
+
+```r
+fit_energy_model()
+
+fit_tee_model()
+
+fit_ree_model()
+
+fit_rer_model()
+
+fit_longitudinal_model()
+```
+
+### Mechanistic Inference
+
+```r
+compare_models()
+
+evaluate_covariates()
+
+explain_outcome()
+
+treatment_persistence()
+```
+
+### Visualization
+
+```r
+plot_longitudinal()
+
+plot_covariate_importance()
+```
+
+---
+
+## Scientific Philosophy
+
+Many calorimetry analyses stop after determining whether a treatment effect exists.
+
+`metaboTypeR` is designed to support a different question:
+
+> Does body mass, activity, food intake, or another biological variable explain the observed phenotype?
+
+The package uses mixed-effects modeling and model-comparison approaches to help distinguish between candidate mechanisms and identify which variables provide the greatest explanatory power.
+
+## Analysis Modes
+
+metaboTypeR supports multiple complementary analytical frameworks. These analyses answer different biological questions and should not be interpreted interchangeably.
+
+### Treatment Explanation
+
+Use:
+
+```r
+explain_outcome()
+```
+
+Question:
+
+> Why does treatment X affect phenotype Y?
+
+Examples:
+
+- Burn injury
+- Thermoneutral housing
+- Dietary intervention
+- Drug treatment
+
+Outputs:
+
+- Treatment attenuation
+- Treatment persistence
+- Relative importance
+- Variance partitioning
+
+---
+
+### Driver Attribution
+
+Use:
+
+```r
+explain_drivers()
+```
+
+Question:
+
+> Which experimental manipulations drive phenotype variation?
+
+Examples:
+
+```text
+injury
+housing_temp
+diet
+drug
+genotype
+```
+
+Driver attribution focuses on upstream experimental variables.
+
+---
+
+### Mechanistic Attribution
+
+Use:
+
+```r
+explain_mechanisms()
+```
+
+Question:
+
+> Through which physiological mechanisms is the phenotype expressed?
+
+Examples:
+
+```text
+Food intake
+Body mass
+Activity
+RER
+REE
+TEE
+```
+
+Mechanistic attribution focuses on downstream physiological mediators.
+
+---
+
+### Why Separate Drivers From Mechanisms?
+
+Experimental manipulations and physiological responses exist at different levels of the biological hierarchy.
+
+```text
+Burn Injury
+          \
+           → Food Intake
+          /
+Housing Temperature
+
+Food Intake → Body Mass
+
+Body Mass → Energy Expenditure
+```
+
+Separating driver attribution from mechanistic attribution often produces more biologically interpretable conclusions.
+
+## Attribution Stability
+
+Variance attribution may become unstable when explanatory variables are highly correlated or when model decomposition assumptions are violated.
+
+metaboTypeR automatically evaluates:
+
+- Negative Shapley values
+- Singular submodels
+- Non-positive total attributed variance
+
+and classifies analyses as:
+
+### Stable
+
+No major instability indicators detected.
+
+Criteria:
+
+- Positive total attributed variance
+- No singular models
+- No negative Shapley values
+
+### Caution
+
+Minor instability indicators detected.
+
+Criteria:
+
+- One negative Shapley value
+- Positive total attributed variance
+- No singular models
+
+### Unstable
+
+Major instability indicators detected.
+
+Criteria include:
+
+- Multiple negative Shapley values
+- Singular submodels
+- Non-positive total attributed variance
+
+Unstable results should not be interpreted using percentage attribution values.
+
+---
+
+## Attribution Stability Validation
+
+| Dataset | Analysis | Stability |
+|----------|----------|----------|
+| Thermoneutrality | Driver Attribution | Stable |
+| Thermoneutrality | Mechanistic Attribution | Unstable |
+| Burn Injury | Driver Attribution | Caution |
+| Burn Injury | Mechanistic Attribution | Stable |
+
+These validation studies demonstrate that metaboTypeR not only performs attribution analyses but also evaluates whether those analyses are mathematically trustworthy.
